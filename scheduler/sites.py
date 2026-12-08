@@ -164,13 +164,26 @@ def instagram(bot: Bot, post, when: datetime, meta):
              lambda: bot.type_into(bot.visible(p.locator('[contenteditable="true"][role="textbox"]'),
                                                p.locator('[contenteditable="true"]')), caption))
 
-    for i in range(3):
-        nxt = p.get_by_role("button", name=re.compile(r"^Next$")).filter(visible=True)
-        if p.get_by_text(re.compile(r"Scheduling options|Schedule", re.I)).filter(visible=True).count() and i:
-            break
-        if nxt.count():
-            bot.step(f"Click Next ({i + 1})", lambda: nxt.first.click(), optional=True)
-            bot.pause(2, 3)
+    def on_share_step():
+        return (p.get_by_role("radio", name=re.compile("Schedule", re.I)).filter(visible=True).count()
+                or p.get_by_text(re.compile(r"Scheduling options|Schedule for later", re.I)).filter(visible=True).count())
+
+    def go_to_share():
+        for _ in range(4):
+            if on_share_step():
+                return
+            nxt = p.get_by_role("button", name=re.compile(r"^Next$")).filter(visible=True).last
+            deadline = time.time() + 10 * 60          # Next stays grey until Meta has processed the video
+            while not nxt.is_enabled():
+                if time.time() > deadline:
+                    raise StepFailed("Next never became clickable")
+                time.sleep(2)
+            nxt.click()
+            bot.pause(3, 4)
+        if not on_share_step():
+            raise StepFailed("didn't reach the Share step")
+    bot.step("Click Next until the Share step (with scheduling)", go_to_share,
+             hint="Click Next until you see the scheduling options.")
 
     bot.step("Choose 'Schedule'",
              lambda: bot.visible(p.get_by_role("radio", name=re.compile(r"^Schedule", re.I)),
