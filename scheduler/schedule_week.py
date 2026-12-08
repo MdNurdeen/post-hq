@@ -16,6 +16,8 @@ After that the platforms post by themselves, so the Mac can be off.
 
 WEEK is a folder in weeks/ (e.g. weeks/2026-12-14) holding schedule.csv and the videos.
 """
+from __future__ import annotations
+
 import argparse
 import csv
 import getpass
