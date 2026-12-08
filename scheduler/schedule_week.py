@@ -181,32 +181,67 @@ def sync_to_post_hq(posts):
 
 # ---------------- browser ----------------
 
-def open_browser(pw):
-    PROFILE.mkdir(exist_ok=True)
-    args = dict(user_data_dir=str(PROFILE), headless=False, viewport=None,
-                args=["--start-maximized", "--disable-blink-features=AutomationControlled"],
-                ignore_default_args=["--enable-automation", "--use-mock-keychain"], locale="en-US", timezone_id=str(TZ))
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CDP_PORT = 9333
+
+
+def _clear_profile_locks():
     # A Chrome left open on this profile (e.g. from the sign-in step) would block the launch.
     subprocess.run(["pkill", "-f", f"user-data-dir={PROFILE}"], capture_output=True)
     time.sleep(1.5)
     for lock in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
         try:
             (PROFILE / lock).unlink()
-        except FileNotFoundError:
-            pass
         except OSError:
             pass
-    try:
-        return pw.chromium.launch_persistent_context(channel="chrome", **args)
-    except Exception as e:
-        print(f"Couldn't start Google Chrome for the scheduler: {str(e).splitlines()[0]}")
-        print("Trying the built-in browser instead...")
-        return pw.chromium.launch_persistent_context(**args)
+
+
+def open_browser(pw):
+    """Start your real Chrome on the scheduler's profile exactly as the sign-in step did
+    (so the saved sign-ins work), then attach to it to do the clicking."""
+    PROFILE.mkdir(exist_ok=True)
+    _clear_profile_locks()
+    if Path(CHROME).exists():
+        proc = subprocess.Popen([CHROME, f"--user-data-dir={PROFILE}", f"--remote-debugging-port={CDP_PORT}",
+                                 "--no-first-run", "--no-default-browser-check", "--start-maximized",
+                                 "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        last = None
+        for _ in range(60):
+            try:
+                browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}")
+                ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                ctx._phq = (browser, proc)
+                return ctx
+            except Exception as e:
+                last = e
+                time.sleep(0.5)
+        proc.terminate()
+        print(f"Couldn't connect to Chrome: {str(last).splitlines()[0] if last else 'unknown'}")
+    print("Using the built-in browser instead (you may need to sign in there).")
+    return pw.chromium.launch_persistent_context(
+        user_data_dir=str(PROFILE / "builtin"), headless=False, viewport=None,
+        args=["--start-maximized", "--disable-blink-features=AutomationControlled"],
+        ignore_default_args=["--enable-automation"], locale="en-US", timezone_id=str(TZ))
+
+
+def close_browser(ctx):
+    attached = getattr(ctx, "_phq", None)
+    if attached:
+        browser, proc = attached
+        try:
+            browser.close()
+        except Exception:
+            pass
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            proc.kill()
+    else:
+        close_browser(ctx)
 
 
 # ---------------- commands ----------------
-
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
 def cmd_setup(_):
@@ -238,7 +273,7 @@ def cmd_setup(_):
             ctx.new_page().goto(url)
         print("\nSign in to YouTube Studio, Meta Business Suite and TikTok in the window that opened.")
         input("When all three are signed in, press Enter here to close it: ")
-        ctx.close()
+        close_browser(ctx)
 
 
 def cmd_new(_):
@@ -336,7 +371,7 @@ def cmd_run(a):
             if not a.practice:
                 write_rows(week, rows)
             bot.pause(2, 5)
-        ctx.close()
+        close_browser(ctx)
 
     if bot.helped:
         log("\nSteps you had to do by hand (tell Claude, so they can be fixed):")
