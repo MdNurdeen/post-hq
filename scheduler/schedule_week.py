@@ -184,7 +184,8 @@ def sync_to_post_hq(posts):
 def open_browser(pw):
     PROFILE.mkdir(exist_ok=True)
     args = dict(user_data_dir=str(PROFILE), headless=False, viewport=None,
-                args=["--start-maximized"], locale="en-US", timezone_id=str(TZ))
+                args=["--start-maximized", "--disable-blink-features=AutomationControlled"],
+                ignore_default_args=["--enable-automation"], locale="en-US", timezone_id=str(TZ))
     try:
         return pw.chromium.launch_persistent_context(channel="chrome", **args)
     except Exception:
@@ -193,16 +194,37 @@ def open_browser(pw):
 
 # ---------------- commands ----------------
 
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
 def cmd_setup(_):
+    """Open a plain Chrome (not remote-controlled) on the scheduler's own profile, so
+    Google, Meta and TikTok accept the sign-in. Later runs reuse these sign-ins."""
+    PROFILE.mkdir(exist_ok=True)
+    urls = ["https://studio.youtube.com", "https://business.facebook.com/latest/home",
+            "https://www.tiktok.com/tiktokstudio"]
+    if Path(CHROME).exists():
+        proc = subprocess.Popen([CHROME, f"--user-data-dir={PROFILE}", "--no-first-run",
+                                 "--no-default-browser-check", *urls],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("\nA separate Chrome window opened with YouTube Studio, Meta Business Suite and TikTok.")
+        print("Sign in to each one there (YouTube: the People Tells account). This is saved for next time.")
+        input("When all three are signed in, press Enter here to close that window: ")
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except Exception:
+            proc.kill()
+        print("Saved. You can close this window.")
+        return
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         ctx = open_browser(pw)
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto("https://studio.youtube.com")
-        for url in ("https://business.facebook.com/latest/home", "https://www.tiktok.com/tiktokstudio"):
+        page.goto(urls[0])
+        for url in urls[1:]:
             ctx.new_page().goto(url)
-        print("\nA Chrome window opened with YouTube Studio, Meta Business Suite and TikTok Studio.")
-        print("Sign in to each one (YouTube: the People Tells account). This is saved for next time.")
+        print("\nSign in to YouTube Studio, Meta Business Suite and TikTok in the window that opened.")
         input("When all three are signed in, press Enter here to close it: ")
         ctx.close()
 
