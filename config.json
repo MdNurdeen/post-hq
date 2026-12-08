@@ -1,0 +1,21 @@
+{
+  "timezone": "America/Halifax",
+  "brands": [
+    {
+      "name": "People Tells",
+      "youtube": {
+        "channel_id": "",
+        "api_key_secret": "YT_API_KEY"
+      },
+      "instagram": {
+        "token_secret": "IG_TOKEN_PEOPLE_TELLS"
+      },
+      "tiktok": {
+        "enabled": false,
+        "client_key_secret": "TIKTOK_CLIENT_KEY",
+        "client_secret_secret": "TIKTOK_CLIENT_SECRET",
+        "refresh_token_secret": "TIKTOK_REFRESH_PEOPLE_TELLS"
+      }
+    }
+  ]
+}
