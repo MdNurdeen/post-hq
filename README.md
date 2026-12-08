@@ -44,3 +44,26 @@ Add another block to `brands` in `config.json` (its own channel ID and secret na
 DEMO_PASSWORD=demo python3 fetch/fetch_stats.py --demo
 python3 -m http.server 8000   # open http://localhost:8000, password: demo
 ```
+
+## Weekly scheduler (runs on the Mac)
+
+Schedules a week of videos using each site's own scheduler (YouTube Studio, Meta Business Suite for Instagram, TikTok Studio), in its own Chrome window at a human pace. Once scheduled, the platforms post by themselves, so the Mac can be off. Afterwards it sends the week to Post HQ, so the phone app shows "next up" and flags anything that failed.
+
+1. **Once:** double-click `Install Scheduler.command`, then sign in to YouTube (People Tells account), Meta Business Suite and TikTok in the window that opens.
+2. **Each week:** `python3 scheduler/schedule_week.py new` makes `weeks/<next Monday>/schedule.csv`. Put the videos in that folder and fill one row per video:
+
+| column | what |
+|---|---|
+| date | `2026-12-14` |
+| video / thumbnail | file names in the week folder |
+| title / description | YouTube (description can use `\n` for new lines) |
+| caption | Instagram and TikTok (falls back to the title) |
+| youtube / instagram / tiktok | time like `9:00 AM`; blank = skip that platform |
+| *_status, note | filled in by the scheduler |
+
+3. **First time:** double-click `Practice Run.command`. It fills everything in on each site but never presses Schedule (YouTube keeps a private draft you can delete).
+4. **For real:** double-click `Schedule This Week.command`. Re-running only retries what isn't `scheduled` yet.
+
+If a site changed and a step can't be found, the scheduler pauses, beeps and asks you to do that one click in the window, then carries on (or type `s` to skip that post). Those steps are listed at the end of the run so they can be fixed. Screenshots and a log go into the week folder.
+
+Limits: TikTok schedules up to 10 days ahead on 5-minute steps; Meta up to 29 days; everything at least 20 minutes ahead.

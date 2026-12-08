@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+scheduler/browser-profile/
+scheduler/.local.json
+weeks/
+.DS_Store

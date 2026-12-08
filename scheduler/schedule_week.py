@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""
+Post HQ weekly scheduler. Runs on your Mac.
+
+Opens its own Chrome window and schedules a week of videos using each site's
+own scheduler: YouTube Studio, Meta Business Suite (Instagram) and TikTok Studio.
+After that the platforms post by themselves, so the Mac can be off.
+
+  python3 scheduler/schedule_week.py setup              sign in to the three sites once
+  python3 scheduler/schedule_week.py new                make next week's folder + schedule.csv
+  python3 scheduler/schedule_week.py check  WEEK        check the schedule, change nothing
+  python3 scheduler/schedule_week.py run    WEEK        schedule everything
+        --practice   fill everything in but don't press Schedule
+        --only youtube,instagram,tiktok
+        --no-help    don't pause for help; mark a stuck post as failed and carry on
+
+WEEK is a folder in weeks/ (e.g. weeks/2026-12-14) holding schedule.csv and the videos.
+"""
+import argparse
+import csv
+import getpass
+import json
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / "fetch"))
+
+SETTINGS = json.loads((HERE / "settings.json").read_text())
+TZ = ZoneInfo(SETTINGS.get("timezone", "America/Halifax"))
+PLATFORMS = ["youtube", "instagram", "tiktok"]
+LABEL = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok"}
+COLUMNS = ["date", "video", "thumbnail", "title", "description", "caption",
+           "youtube", "instagram", "tiktok",
+           "youtube_status", "instagram_status", "tiktok_status", "note"]
+LOCAL = HERE / ".local.json"          # your dashboard password, kept only on this Mac
+PROFILE = HERE / "browser-profile"    # the scheduler's own Chrome profile (your sign-ins)
+
+
+@dataclass
+class Post:
+    row: dict
+    video: Path
+    thumbnail: Path | None
+    title: str
+    description: str
+    caption: str
+    times: dict
+
+
+# ---------------- schedule file ----------------
+
+def read_rows(week: Path):
+    f = week / "schedule.csv"
+    if not f.exists():
+        sys.exit(f"No schedule.csv in {week}")
+    with open(f, newline="", encoding="utf-8-sig") as fh:
+        rows = list(csv.DictReader(fh))
+    for r in rows:
+        for c in COLUMNS:
+            r[c] = (r.get(c) or "").strip()
+    return rows
+
+
+def write_rows(week: Path, rows):
+    tmp = week / "schedule.tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLUMNS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    tmp.replace(week / "schedule.csv")
+
+
+def parse_when(date_s, time_s):
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %I:%M %p", "%Y-%m-%d %I:%M%p", "%Y-%m-%d %I%p", "%Y-%m-%d %I %p"):
+        try:
+            return datetime.strptime(f"{date_s} {time_s.upper()}", fmt).replace(tzinfo=TZ)
+        except ValueError:
+            continue
+    raise ValueError(f"can't read date/time '{date_s} {time_s}' (use 2026-12-14 and 9:00 AM or 09:00)")
+
+
+def load_posts(week: Path, rows):
+    posts, problems = [], []
+    now = datetime.now(TZ)
+    for n, r in enumerate(rows, start=2):
+        if not r["video"]:
+            continue
+        where = f"row {n} ({r['title'] or r['video']})"
+        video = (week / r["video"]).expanduser()
+        thumb = (week / r["thumbnail"]).expanduser() if r["thumbnail"] else None
+        if not video.exists():
+            problems.append(f"{where}: video file not found: {r['video']}")
+        if thumb and not thumb.exists():
+            problems.append(f"{where}: thumbnail not found: {r['thumbnail']}")
+        if not r["title"]:
+            problems.append(f"{where}: title is empty")
+        elif len(r["title"]) > 100:
+            problems.append(f"{where}: title is over 100 characters (YouTube's limit)")
+        times = {}
+        for p in PLATFORMS:
+            if not r[p]:
+                continue
+            try:
+                t = parse_when(r["date"], r[p])
+            except ValueError as e:
+                problems.append(f"{where}: {LABEL[p]}: {e}")
+                continue
+            ahead = t - now
+            if r[f"{p}_status"] not in ("scheduled",):
+                if ahead < timedelta(minutes=20):
+                    problems.append(f"{where}: {LABEL[p]} time {t:%b %-d %-I:%M %p} is less than 20 minutes away or past")
+                if p == "tiktok" and ahead > timedelta(days=10):
+                    problems.append(f"{where}: TikTok only schedules up to 10 days ahead")
+                if p == "tiktok" and t.minute % 5:
+                    problems.append(f"{where}: TikTok times must be on 5-minute steps (e.g. 6:00, 6:05)")
+                if p == "instagram" and ahead > timedelta(days=29):
+                    problems.append(f"{where}: Meta only schedules up to 29 days ahead")
+            times[p] = t
+        if not times:
+            problems.append(f"{where}: no platform has a time")
+        posts.append(Post(r, video, thumb, r["title"], r["description"].replace("\\n", "\n"),
+                          r["caption"].replace("\\n", "\n"), times))
+    return posts, problems
+
+
+# ---------------- Post HQ sync ----------------
+
+def dashboard_password():
+    if LOCAL.exists():
+        pw = json.loads(LOCAL.read_text()).get("dashboard_password")
+        if pw:
+            return pw
+    pw = getpass.getpass("Post HQ password (saved on this Mac for next time): ")
+    LOCAL.write_text(json.dumps({"dashboard_password": pw}))
+    LOCAL.chmod(0o600)
+    return pw
+
+
+def sync_to_post_hq(posts):
+    from lockbox import lock, unlock
+    brand = SETTINGS.get("brand", "People Tells")
+    items = []
+    for post in posts:
+        plats = {}
+        for p, t in post.times.items():
+            st = post.row.get(f"{p}_status", "")
+            plats[p] = {"time": t.isoformat(), "scheduler": st or "not run"}
+        items.append({"brand": brand, "title": post.title, "video": post.video.name, "platforms": plats})
+    try:
+        pw = dashboard_password()
+        git = ["git", "-C", str(ROOT)]
+        subprocess.run(git + ["pull", "-q", "--rebase"], check=False)
+        path = ROOT / "data" / "schedule.enc"
+        keep = []
+        if path.exists():
+            old = unlock(path.read_text(), pw).get("items", [])
+            # keep other brands and anything outside this week's titles
+            titles = {i["title"] for i in items}
+            keep = [i for i in old if i.get("brand") != brand or i.get("title") not in titles]
+        path.write_text(lock({"items": keep + items}, pw))
+        subprocess.run(git + ["add", "data/schedule.enc"], check=True)
+        subprocess.run(git + ["commit", "-qm", f"schedule: {brand}"], check=False)
+        r = subprocess.run(git + ["push", "-q"], capture_output=True, text=True)
+        if r.returncode:
+            print(f"\nCouldn't send the schedule to Post HQ (git push failed):\n{r.stderr.strip()[:300]}")
+        else:
+            print("\nSent this week's schedule to Post HQ. Tap Refresh on your phone to see it.")
+    except Exception as e:
+        print(f"\nCouldn't send the schedule to Post HQ: {e}")
+
+
+# ---------------- browser ----------------
+
+def open_browser(pw):
+    PROFILE.mkdir(exist_ok=True)
+    args = dict(user_data_dir=str(PROFILE), headless=False, viewport=None,
+                args=["--start-maximized"], locale="en-US", timezone_id=str(TZ))
+    try:
+        return pw.chromium.launch_persistent_context(channel="chrome", **args)
+    except Exception:
+        return pw.chromium.launch_persistent_context(**args)
+
+
+# ---------------- commands ----------------
+
+def cmd_setup(_):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        ctx = open_browser(pw)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.goto("https://studio.youtube.com")
+        for url in ("https://business.facebook.com/latest/home", "https://www.tiktok.com/tiktokstudio"):
+            ctx.new_page().goto(url)
+        print("\nA Chrome window opened with YouTube Studio, Meta Business Suite and TikTok Studio.")
+        print("Sign in to each one (YouTube: the People Tells account). This is saved for next time.")
+        input("When all three are signed in, press Enter here to close it: ")
+        ctx.close()
+
+
+def cmd_new(_):
+    today = datetime.now(TZ).date()
+    monday = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+    week = ROOT / "weeks" / monday.isoformat()
+    week.mkdir(parents=True, exist_ok=True)
+    f = week / "schedule.csv"
+    if f.exists():
+        sys.exit(f"{f} already exists")
+    rows = []
+    for d in range(7):
+        day = monday + timedelta(days=d)
+        rows.append({"date": day.isoformat(), "video": "", "thumbnail": "", "title": "", "description": "",
+                     "caption": "", "youtube": "9:00 AM", "instagram": "12:00 PM", "tiktok": "6:00 PM"})
+    write_rows(week, rows)
+    print(f"Made {f}. Put the videos in that folder and fill in each row.")
+
+
+def cmd_check(a):
+    week = Path(a.week).expanduser().resolve()
+    posts, problems = load_posts(week, read_rows(week))
+    for post in posts:
+        line = ", ".join(f"{LABEL[p]} {t:%a %b %-d %-I:%M %p}" for p, t in post.times.items())
+        print(f"  {post.title[:50]:<50} {line}")
+    if problems:
+        print("\nFix these first:")
+        for pr in problems:
+            print("  - " + pr)
+        return False
+    print(f"\nAll good: {len(posts)} videos.")
+    return True
+
+
+def cmd_run(a):
+    import sites
+    from bot import Bot, SkipPost, StepFailed
+    from playwright.sync_api import sync_playwright
+
+    week = Path(a.week).expanduser().resolve()
+    rows = read_rows(week)
+    posts, problems = load_posts(week, rows)
+    only = [p.strip() for p in (a.only or ",".join(PLATFORMS)).split(",") if p.strip()]
+    if problems:
+        print("Fix these first (or run 'check'):")
+        for pr in problems:
+            print("  - " + pr)
+        sys.exit(1)
+
+    jobs = [(post, p) for post in posts for p in PLATFORMS
+            if p in only and p in post.times and post.row[f"{p}_status"] != "scheduled"]
+    if not jobs:
+        print("Nothing left to schedule in this week.")
+        sync_to_post_hq(posts)
+        return
+    print(f"{len(jobs)} things to schedule{' (PRACTICE: nothing will be scheduled)' if a.practice else ''}.")
+    shots = week / "screenshots"
+    log_f = open(week / "run-log.txt", "a", encoding="utf-8")
+
+    def log(msg):
+        print(msg)
+        log_f.write(msg + "\n")
+        log_f.flush()
+
+    log(f"\n=== run {datetime.now(TZ):%Y-%m-%d %H:%M} {'practice' if a.practice else ''} ===")
+    with sync_playwright() as pw:
+        ctx = open_browser(pw)
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
+        page.set_default_timeout(15000)
+        bot = Bot(page, shots, practice=a.practice, ask_for_help=not a.no_help, log=log)
+        for post, p in jobs:
+            when = post.times[p]
+            log(f"\n> {LABEL[p]}: {post.title}  ({when:%a %b %-d %-I:%M %p})")
+            key = f"{p}_status"
+            try:
+                if p == "youtube":
+                    link = sites.youtube(bot, post, when, SETTINGS["youtube_channel_id"])
+                elif p == "instagram":
+                    link = sites.instagram(bot, post, when, SETTINGS["meta"])
+                else:
+                    link = sites.tiktok(bot, post, when)
+                if a.practice:
+                    log("    practice OK")
+                else:
+                    post.row[key] = "scheduled"
+                    post.row["note"] = (post.row["note"] + f" {LABEL[p]}: {link}").strip() if link else post.row["note"]
+                    log("    scheduled")
+            except SkipPost as e:
+                post.row[key] = f"failed: skipped at '{e}'"
+                log(f"    skipped: {e}")
+            except (StepFailed, Exception) as e:
+                post.row[key] = f"failed: {str(e).splitlines()[0][:100]}"
+                bot.shot("failed")
+                log(f"    FAILED: {e}")
+            if not a.practice:
+                write_rows(week, rows)
+            bot.pause(2, 5)
+        ctx.close()
+
+    if bot.helped:
+        log("\nSteps you had to do by hand (tell Claude, so they can be fixed):")
+        for h in sorted(set(bot.helped)):
+            log("  - " + h)
+    done = sum(1 for post, p in jobs if post.row[f"{p}_status"] == "scheduled")
+    failed = [(post, p) for post, p in jobs if post.row[f"{p}_status"].startswith("failed")]
+    log(f"\nScheduled {done} of {len(jobs)}." + (f" {len(failed)} failed:" if failed else ""))
+    for post, p in failed:
+        log(f"  - {LABEL[p]}: {post.title} -> {post.row[f'{p}_status']}")
+    if not a.practice:
+        sync_to_post_hq(posts)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Schedule a week of videos on YouTube, Instagram and TikTok.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("setup")
+    sub.add_parser("new")
+    c = sub.add_parser("check"); c.add_argument("week")
+    r = sub.add_parser("run"); r.add_argument("week")
+    r.add_argument("--practice", action="store_true")
+    r.add_argument("--only")
+    r.add_argument("--no-help", action="store_true")
+    a = ap.parse_args()
+    {"setup": cmd_setup, "new": cmd_new, "check": cmd_check, "run": cmd_run}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
