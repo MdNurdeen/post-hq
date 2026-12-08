@@ -89,10 +89,15 @@ def youtube(bot: Bot, post, when: datetime, channel_id: str):
         box.press("Enter")
     bot.step(f"Set the time to {time_txt}", set_time)
 
-    bot.check(f"Check date is {date_txt} and time is {time_txt}",
-              lambda: date_txt in p.locator("#datepicker-trigger").first.inner_text()
-              and time_txt.replace(" ", "").lower() in
-              p.locator("#time-of-day-container input, ytcp-datetime-picker input").last.input_value().replace(" ", "").lower(),
+    def squash(t):
+        return re.sub(r"[^0-9apm:]", "", (t or "").lower())   # drops odd spaces like 9:00\u202fAM
+
+    def youtube_schedule_ok():
+        if date_txt not in p.locator("#datepicker-trigger").first.inner_text():
+            return False
+        vals = [squash(i.input_value()) for i in p.locator("ytcp-datetime-picker input, #time-of-day-container input").all()]
+        return squash(time_txt) in vals
+    bot.check(f"Check date is {date_txt} and time is {time_txt}", youtube_schedule_ok,
               hint=f"Make sure the schedule says {date_txt}, {time_txt}.")
 
     link = ""
