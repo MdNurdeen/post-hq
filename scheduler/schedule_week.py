@@ -185,7 +185,7 @@ def open_browser(pw):
     PROFILE.mkdir(exist_ok=True)
     args = dict(user_data_dir=str(PROFILE), headless=False, viewport=None,
                 args=["--start-maximized", "--disable-blink-features=AutomationControlled"],
-                ignore_default_args=["--enable-automation"], locale="en-US", timezone_id=str(TZ))
+                ignore_default_args=["--enable-automation", "--use-mock-keychain"], locale="en-US", timezone_id=str(TZ))
     # A Chrome left open on this profile (e.g. from the sign-in step) would block the launch.
     subprocess.run(["pkill", "-f", f"user-data-dir={PROFILE}"], capture_output=True)
     time.sleep(1.5)
