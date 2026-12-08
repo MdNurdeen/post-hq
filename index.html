@@ -276,11 +276,13 @@ function viewComments(){
 }
 
 function viewSettings(){
-  const repo = repoInfo(), hasTok = !!store.get("phq_token");
+  const repo = repoInfo(), tok = store.get("phq_token") || "", hasTok = !!tok;
+  const tokInfo = hasTok ? `Saved key: <b>${esc(tok.slice(0, 15))}…${esc(tok.slice(-4))}</b> (${tok.length} characters${tok.startsWith("github_pat_") ? "" : ", doesn't start with github_pat_"}${tok.length < 80 ? ", looks too short" : ""})` : "No key saved yet.";
   return `<div class="card"><h2>Refresh button</h2>
     <div class="meta">Refresh asks GitHub to fetch new numbers right now (about a minute). It needs a GitHub key that's only allowed to run this repo's update job. Make one at github.com → Settings → Developer settings → Fine-grained tokens: only this repo, permissions <b>Actions: Read and write</b> and <b>Contents: Read</b>.</div>
     <input id="repoIn" placeholder="owner/repo" value="${esc(repo)}">
-    <input id="tokIn" type="password" placeholder="${hasTok ? "Key saved. Paste a new one to replace it." : "github_pat_…"}">
+    <div class="meta" style="margin-top:8px">${tokInfo}</div>
+    <input id="tokIn" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${hasTok ? "Key saved. Paste a new one to replace it." : "github_pat_…"}">
     <button class="btn" onclick="saveTok()">Save</button> ${hasTok ? `<button class="btn ghost" onclick="store.del('phq_token');render()">Remove key</button>` : ""}
   </div>
   <div class="card"><h2>Add to home screen</h2><div class="meta">In Safari tap Share → Add to Home Screen. It opens like an app.</div></div>
@@ -288,7 +290,7 @@ function viewSettings(){
   ${(DATA.warnings||[]).length ? `<div class="card note"><h2>Warnings from the last update</h2>${DATA.warnings.map(w=>`<div class="meta">• ${esc(w)}</div>`).join("")}</div>` : ""}`;
 }
 function saveTok(){
-  const r = $("#repoIn").value.trim(), t = $("#tokIn").value.trim();
+  const r = $("#repoIn").value.trim(), t = $("#tokIn").value.replace(/\s+/g, "");
   if (r) store.set("phq_repo", r);
   if (t) store.set("phq_token", t);
   render(); alertMsg("Saved.");
