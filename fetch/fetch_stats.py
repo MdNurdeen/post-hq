@@ -329,7 +329,8 @@ def main():
     demo = "--demo" in sys.argv
     password = secret("DASHBOARD_PASSWORD") or (os.environ.get("DEMO_PASSWORD") if demo else "")
     if not password:
-        sys.exit("DASHBOARD_PASSWORD secret is missing.")
+        print("DASHBOARD_PASSWORD secret not set yet, so keeping the sample data. See README.")
+        return
     meta_path = DATA / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
 
