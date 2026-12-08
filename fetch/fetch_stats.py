@@ -126,9 +126,15 @@ def instagram(cfg, meta):
     base = "https://graph.instagram.com"
     ver = cfg.get("api_version", "v21.0")
 
+    # Two kinds of token work:
+    #  - Instagram Login token (starts "IG"): graph.instagram.com, lasts 60 days, renewed weekly here.
+    #  - Facebook / Meta Business token (starts "EAA"): graph.facebook.com via the linked Page.
+    facebook = token.startswith("EAA")
+    if facebook:
+        base = "https://graph.facebook.com"
     # Long-lived tokens last 60 days; renew weekly and save back to secrets.
     last = meta.get(f"ig_refreshed_{name}")
-    if not last or NOW - parse_time(last) > timedelta(days=7):
+    if not facebook and (not last or NOW - parse_time(last) > timedelta(days=7)):
         r = requests.get(f"{base}/refresh_access_token",
                          params={"grant_type": "ig_refresh_token", "access_token": token}, timeout=TIMEOUT)
         if r.ok and r.json().get("access_token"):
@@ -148,8 +154,22 @@ def instagram(cfg, meta):
             raise RuntimeError(f"Instagram {path}: {r.status_code} {r.text[:200]}")
         return r.json()
 
-    me = get("me", fields="user_id,username,followers_count,media_count")
-    media = get("me/media", limit=30, fields="id,caption,media_type,media_product_type,permalink,timestamp,"
+    if facebook:
+        ig_id = cfg.get("ig_user_id", "")
+        if not ig_id:
+            pages = get("me/accounts", fields="name,instagram_business_account{id,username}").get("data", [])
+            linked = [p["instagram_business_account"] for p in pages if p.get("instagram_business_account")]
+            want = cfg.get("username", "").lstrip("@").lower()
+            pick = [x for x in linked if want and x.get("username", "").lower() == want] or linked
+            if not pick:
+                return {"ok": False, "error": "This token sees no Instagram account linked to a Facebook Page."}
+            ig_id = pick[0]["id"]
+        me = get(ig_id, fields="username,followers_count,media_count")
+        media_path = f"{ig_id}/media"
+    else:
+        me = get("me", fields="user_id,username,followers_count,media_count")
+        media_path = "me/media"
+    media = get(media_path, limit=30, fields="id,caption,media_type,media_product_type,permalink,timestamp,"
                                               "like_count,comments_count,thumbnail_url,media_url").get("data", [])
     posts, comments = [], []
     for i, m in enumerate(media):
