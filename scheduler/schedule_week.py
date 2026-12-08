@@ -186,9 +186,21 @@ def open_browser(pw):
     args = dict(user_data_dir=str(PROFILE), headless=False, viewport=None,
                 args=["--start-maximized", "--disable-blink-features=AutomationControlled"],
                 ignore_default_args=["--enable-automation"], locale="en-US", timezone_id=str(TZ))
+    # A Chrome left open on this profile (e.g. from the sign-in step) would block the launch.
+    subprocess.run(["pkill", "-f", f"user-data-dir={PROFILE}"], capture_output=True)
+    time.sleep(1.5)
+    for lock in ("SingletonLock", "SingletonSocket", "SingletonCookie"):
+        try:
+            (PROFILE / lock).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
     try:
         return pw.chromium.launch_persistent_context(channel="chrome", **args)
-    except Exception:
+    except Exception as e:
+        print(f"Couldn't start Google Chrome for the scheduler: {str(e).splitlines()[0]}")
+        print("Trying the built-in browser instead...")
         return pw.chromium.launch_persistent_context(**args)
 
 
