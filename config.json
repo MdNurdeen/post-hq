@@ -8,7 +8,9 @@
         "api_key_secret": "YT_API_KEY"
       },
       "instagram": {
-        "token_secret": "IG_TOKEN_PEOPLE_TELLS"
+        "token_secret": "IG_TOKEN_PEOPLE_TELLS",
+        "ig_user_id": "17841457040577718",
+        "username": "people_tells"
       },
       "tiktok": {
         "enabled": false,
