@@ -97,6 +97,10 @@ class Bot:
             if ans == "s":
                 raise SkipPost(desc)
             # Often the fix was something else (like signing in), so try the step again first.
+            # (Not for clicks like Next, which you may already have done.)
+            if desc.startswith(("Click", "Choose '", "Confirm")):
+                self.helped.append(desc)
+                return True
             try:
                 fn()
                 self.log(f"    ok, did it after your help: {desc}")
