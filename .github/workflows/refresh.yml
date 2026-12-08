@@ -24,7 +24,13 @@ jobs:
       - run: pip install -q requests cryptography
       - name: Fetch numbers
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          IG_TOKEN_PEOPLE_TELLS: ${{ secrets.IG_TOKEN_PEOPLE_TELLS }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_PEOPLE_TELLS: ${{ secrets.TIKTOK_REFRESH_PEOPLE_TELLS }}
         run: python fetch/fetch_stats.py
       - name: Save
         run: |
