@@ -96,6 +96,15 @@ class Bot:
                         "(or type s and Enter to skip this post): ").strip().lower()
             if ans == "s":
                 raise SkipPost(desc)
+            # Often the fix was something else (like signing in), so try the step again first.
+            try:
+                fn()
+                self.log(f"    ok, did it after your help: {desc}")
+                return True
+            except SkipPost:
+                raise
+            except Exception:
+                pass
             self.helped.append(desc)
             return True
 
