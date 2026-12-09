@@ -126,6 +126,8 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .cm:first-child{border-top:0;padding-top:2px}
 .cm .who2{display:flex;gap:8px;align-items:center;font-size:14px}
 .cm .who2 b{font-weight:600}
+.cm-row{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start}
+.cthumb{display:block;width:46px;height:62px;border-radius:8px;background:var(--line) center/cover no-repeat}
 .cm p{margin:4px 0;white-space:pre-wrap;word-break:break-word}
 
 /* forms */
@@ -455,9 +457,14 @@ function allComments(){
   const b = brand();
   return ORDER.flatMap(p => ((b.platforms[p]||{}).comments||[]).map(c => ({...c, platform:p}))).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
 }
+function postThumb(c){
+  const post = (((brand().platforms[c.platform]||{}).posts)||[]).find(x => x.id === c.post_id);
+  return post && post.thumb ? post.thumb : "";
+}
 function commentRow(c){
-  return `<div class="cm"><div class="who2">${pf(c.platform)}<b>${esc(c.author)}</b><span class="small">${c.at ? ago(c.at) : ""}</span></div>
-    <p>${esc(c.text)}</p><div class="small">on <a href="${esc(c.url||"#")}" target="_blank" rel="noopener">${esc(c.post_title||"a post")}</a>${c.likes ? `, ${c.likes} likes` : ""}</div></div>`;
+  const th = postThumb(c);
+  return `<div class="cm cm-row"><a class="cthumb" href="${esc(c.url||"#")}" target="_blank" rel="noopener" aria-label="Open ${esc(c.post_title||"the post")}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></a><div><div class="who2">${pf(c.platform)}<b>${esc(c.author)}</b><span class="small">${c.at ? ago(c.at) : ""}</span></div>
+    <p>${esc(c.text)}</p><div class="small">on <a href="${esc(c.url||"#")}" target="_blank" rel="noopener">${esc(c.post_title||"a post")}</a>${c.likes ? `, ${c.likes} likes` : ""}</div></div></div>`;
 }
 function viewComments(){
   const cs = allComments().filter(c => CFILTER === "all" || c.platform === CFILTER);
