@@ -503,7 +503,8 @@ function viewPlatformPosts(p){
   let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? (TT.user ? `${esc(TT.user.display_name||"TikTok")}, ${fmtN(TT.user.follower_count)} followers` : "Connect TikTok to see followers and video stats here.") : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
   if (p === "tiktok" && !d.ok) return h + tiktokPanel();
   if (!d.ok) return h;
-  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(d.account?.followers)}</span><span class="small">followers, ${fmtN(tl)} total likes, ${posts.length} ${p==="youtube"?"videos":"posts"}</span></div>`;
+  h += `<div class="panel" style="margin-top:12px"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
       <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
       <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a>
