@@ -30,6 +30,32 @@ Note: first comments and pins cannot be pre-scheduled on the
 platforms. They still need a step after each post goes live (comment
 sweep / Muse / Noor in the app).
 
+## Weekly intake — the whole process
+
+1. **Make the videos.** Claude builds the week's videos. Noor drops
+   them in one folder on the laptop, e.g. `people tells/week-2026-12-14/`.
+   Each video is an `.mp4` plus a same-name `.txt` sidecar with its
+   title, YouTube title, caption and first comment, and the file name
+   carries its slot, e.g. `2026-12-14_0700_new-wardrobe.mp4` +
+   `2026-12-14_0700_new-wardrobe.txt`. (If a slot is missing from the
+   name, the script assigns the next free 7 AM / 7 PM slot in order.)
+2. **Run the script once** in the terminal. It scans the folder,
+   creates/updates the master entries in `schedule.json` (next
+   sequential `PT-…` IDs, never renumbering), and pushes the master
+   file to GitHub so the week appears in Post HQ.
+3. **The script schedules natively, platform by platform:** Meta
+   Business Suite first (Instagram/Facebook), then YouTube, then
+   TikTok — every video at its master time with its caption/title.
+   After each platform it writes `native_id` + `applied` back into
+   `schedule.json`, so a re-run never duplicates a scheduled post and
+   a mid-run failure resumes only the missing pieces.
+4. **Laptop off.** Platforms publish by themselves all week. Post HQ
+   shows the week, then views/comments as posts go live; first
+   comments/pins are added after each post is live.
+5. **Mid-week edit:** change caption/time in Post HQ (saves to the
+   master file online), then run the script once on the laptop — it
+   updates only the changed scheduled posts. Laptop off again.
+
 ## Format
 
 ```json
