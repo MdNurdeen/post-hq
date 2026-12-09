@@ -482,6 +482,14 @@ function viewWeek(){
 }
 
 const firstLine = t => String(t||"").split(/\n/)[0].trim() || String(t||"");
+// One common title per video everywhere: match any platform's caption to its merged story
+// and show that story's title (YouTube's first line when available).
+function commonTitle(t){
+  const key = norm(firstLine(t)).slice(0,40), hay = norm(t);
+  if (!key) return firstLine(t);
+  const s = stories().find(x => x.key === key || hay.includes(x.key) || x.hay.includes(key));
+  return s ? firstLine(s.title) : firstLine(t);
+}
 function viewStories(){
   if (PFILTER !== "all") return viewPlatformPosts(PFILTER);
   const list = stories();
@@ -508,7 +516,7 @@ function viewPlatformPosts(p){
   h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
       <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
-      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(firstLine(x.title))}</a>
+      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(commonTitle(x.title))}</a>
         <div class="small">${x.published_at ? fmtDay(x.published_at)+", "+fmtTime(x.published_at) : ""}</div>
         <div class="total"><span class="num">${fmtN(x.views)}</span><span class="small">views</span></div>
         <div class="small">${fmtN(x.likes)} likes, ${fmtN(x.comments)} comments${x.shares!=null?`, ${fmtN(x.shares)} shares`:""}</div>
@@ -572,7 +580,7 @@ function viewComments(){
     h += TT.videos.length ? TT.videos.map(v => `<div class="cm">
       <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">
         <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
-        <span class="vtitle"><span>${esc(v.title||"TikTok video")}</span>${pf("tiktok")}</span>
+        <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}</span>${pf("tiktok")}</span>
       </a>
       <div class="msg"><span class="av">💬</span><div class="mbody"><p><b>${fmtN(v.comment_count)} comments</b></p>
       <div class="meta2"><span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span>${v.share_count!=null?`<span>${fmtN(v.share_count)} shares</span>`:""}</div></div></div>
@@ -700,7 +708,7 @@ function tiktokPanel(){
   let h = `<div class="panel"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (TT.videos.length ? TT.videos.map(x => `<div class="story">
       <div class="thumb" ${x.cover_image_url ? `style="background-image:url('${esc(x.cover_image_url)}')"` : ""}></div>
-      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(firstLine(x.title)||"TikTok video")}</a>
+      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(commonTitle(x.title)||"TikTok video")}</a>
         <div class="total"><span class="num">${fmtN(x.view_count)}</span><span class="small">views</span></div>
         <div class="small">${fmtN(x.like_count)} likes, ${fmtN(x.comment_count)} comments${x.share_count!=null?`, ${fmtN(x.share_count)} shares`:""}</div>
       </div></div>`).join("") : `<div class="empty">No videos yet.</div>`) + `</div>`;
