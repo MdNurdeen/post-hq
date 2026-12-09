@@ -128,6 +128,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .cm .who2 b{font-weight:600}
 .cm-row{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start}
 .cthumb{display:block;width:46px;height:62px;border-radius:8px;background:var(--line) center/cover no-repeat}
+.needs{font-size:12px;font-weight:600;color:var(--signal);border:1px solid var(--signal);border-radius:999px;padding:1px 8px}
 .cm p{margin:4px 0;white-space:pre-wrap;word-break:break-word}
 
 /* forms */
@@ -390,8 +391,9 @@ function viewToday(){
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
       ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
 
-  const cs = allComments().slice(0,3);
-  if (cs.length) h += `<h2>New comments</h2><div class="panel">${cs.map(commentRow).join("")}<div class="btns"><button class="btn quiet" onclick="go('comments')">All comments</button></div></div>`;
+  const waiting = allComments().filter(needsReply);
+  const cs = (waiting.length ? waiting : allComments().filter(c => !c.mine)).slice(0,3);
+  if (cs.length) h += `<h2>${waiting.length ? `${waiting.length} comments need a reply` : "New comments"}</h2><div class="panel">${cs.map(commentRow).join("")}<div class="btns"><button class="btn quiet" onclick="go('comments')">All comments</button></div></div>`;
   return h;
 }
 
@@ -453,6 +455,7 @@ function viewPlatformPosts(p){
   return h;
 }
 
+const needsReply = c => c.replied === false && !c.mine;
 function allComments(){
   const b = brand();
   return ORDER.flatMap(p => ((b.platforms[p]||{}).comments||[]).map(c => ({...c, platform:p}))).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
@@ -463,13 +466,15 @@ function postThumb(c){
 }
 function commentRow(c){
   const th = postThumb(c);
-  return `<div class="cm cm-row"><a class="cthumb" href="${esc(c.url||"#")}" target="_blank" rel="noopener" aria-label="Open ${esc(c.post_title||"the post")}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></a><div><div class="who2">${pf(c.platform)}<b>${esc(c.author)}</b><span class="small">${c.at ? ago(c.at) : ""}</span></div>
+  return `<div class="cm cm-row"><a class="cthumb" href="${esc(c.url||"#")}" target="_blank" rel="noopener" aria-label="Open ${esc(c.post_title||"the post")}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></a><div><div class="who2">${pf(c.platform)}<b>${esc(c.author)}</b>${needsReply(c) ? `<span class="needs">Needs reply</span>` : c.replied ? `<span class="small">Replied</span>` : ""}<span class="small">${c.at ? ago(c.at) : ""}</span></div>
     <p>${esc(c.text)}</p><div class="small">on <a href="${esc(c.url||"#")}" target="_blank" rel="noopener">${esc(c.post_title||"a post")}</a>${c.likes ? `, ${c.likes} likes` : ""}</div></div></div>`;
 }
 function viewComments(){
-  const cs = allComments().filter(c => CFILTER === "all" || c.platform === CFILTER);
-  let h = `<h1>Comments</h1><div class="sub">Newest first.</div><div class="chips" style="margin-top:14px">` +
-    ["all","youtube","instagram"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
+  const every = allComments().filter(c => !c.mine);
+  const open = every.filter(needsReply).length;
+  const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
+  let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
+    ["reply","all","youtube","instagram"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
   h += `<div class="panel">${cs.length ? cs.map(commentRow).join("") : `<div class="empty">No comments yet.</div>`}</div>`;
   h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so TikTok comments show only as counts under Stories.</p>`;
   return h;

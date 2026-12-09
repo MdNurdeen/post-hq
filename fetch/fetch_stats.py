@@ -100,13 +100,17 @@ def youtube(cfg):
     comments = []
     try:
         titles = {p["id"]: p["title"] for p in posts}
-        for t in get("commentThreads", part="snippet", allThreadsRelatedToChannelId=cid,
-                     maxResults=30, order="time").get("items", []):
+        for t in get("commentThreads", part="snippet,replies", allThreadsRelatedToChannelId=cid,
+                     maxResults=50, order="time").get("items", []):
             c = t["snippet"]["topLevelComment"]["snippet"]
             vid = t["snippet"].get("videoId", "")
+            mine = (c.get("authorChannelId") or {}).get("value") == cid
+            answered = any((r["snippet"].get("authorChannelId") or {}).get("value") == cid
+                           for r in (t.get("replies") or {}).get("comments", []))
             comments.append({"post_id": vid, "post_title": titles.get(vid, ""), "author": c.get("authorDisplayName", ""),
                              "text": c.get("textOriginal", ""), "at": c.get("publishedAt"), "likes": c.get("likeCount", 0),
-                             "url": f"https://www.youtube.com/watch?v={vid}&lc={t['id']}"})
+                             "url": f"https://www.youtube.com/watch?v={vid}&lc={t['id']}",
+                             "replied": answered, "mine": mine})
     except Exception as e:  # comments disabled, etc.
         warnings.append(f"YouTube comments: {e}")
     st = ch.get("statistics", {})
@@ -192,10 +196,14 @@ def instagram(cfg, meta):
         })
         if i < 12 and m.get("comments_count"):
             try:
-                for c in get(f"{m['id']}/comments", fields="id,text,username,timestamp,like_count", limit=15).get("data", []):
+                own = (me.get("username") or "").lower()
+                for c in get(f"{m['id']}/comments", fields="id,text,username,timestamp,like_count,replies{username}", limit=25).get("data", []):
+                    reps = (c.get("replies") or {}).get("data", [])
                     comments.append({"post_id": m["id"], "post_title": posts[-1]["title"], "author": c.get("username", ""),
                                      "text": c.get("text", ""), "at": c.get("timestamp"), "likes": c.get("like_count", 0),
-                                     "url": m.get("permalink", "")})
+                                     "url": m.get("permalink", ""),
+                                     "replied": any((r.get("username") or "").lower() == own for r in reps),
+                                     "mine": (c.get("username") or "").lower() == own})
             except Exception as e:
                 warnings.append(f"Instagram comments: {e}")
     comments.sort(key=lambda c: c["at"] or "", reverse=True)
