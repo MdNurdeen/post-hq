@@ -446,13 +446,6 @@ function viewToday(){
     h += `<div class="panel" style="margin-top:14px">Nothing is scheduled yet. Run the weekly scheduler on your Mac and the week shows up here.</div>`;
   }
 
-  if (TT.user){
-    const ttToday = TT.videos.filter(v => v.create_time && dayKey(new Date(v.create_time*1000).toISOString()) === tk);
-    h += `<h2>On TikTok today</h2><div class="panel">` + (ttToday.length
-      ? ttToday.map(v => `<div class="wk"><div class="title">${esc(commonTitle(v.title)||"TikTok video")}</div><div class="row">${pf("tiktok")}<span class="small">${fmtN(v.view_count)} views, ${fmtN(v.like_count)} likes, ${fmtN(v.comment_count)} comments</span></div></div>`).join("")
-      : `<div class="empty">No TikTok video posted today yet. ${TT.videos.length ? `Latest: ${esc(commonTitle(TT.videos[0].title)||"TikTok video")}, ${fmtN(TT.videos[0].view_count)} views.` : ""}</div>`) + `</div>`;
-  }
-
   // audience + last 7 days
   const weekAgo = new Date(Date.now() - 7*864e5).toISOString();
   const recent = ORDER.map(p => ({p, v: p === "tiktok"
@@ -597,19 +590,14 @@ function viewComments(){
     <div class="chips">` +
     ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
-    h += TT.videos.length ? TT.videos.map(v => `<div class="cm">
-      <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">
+    h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px">
+      <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener" style="margin-bottom:8px">
         <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
         <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}</span>${pf("tiktok")}</span>
       </a>
-      <div class="msg"><span class="av" style="background:var(--tt);color:#fff">T</span><div class="mbody">
-        <p><b>${fmtN(v.comment_count)} ${v.comment_count===1?"comment":"comments"}</b>${v.create_time?` <span class="small">· ${ago(new Date(v.create_time*1000).toISOString())}</span>`:""}</p>
-        <p>TikTok doesn't share comment text here. Tap to read and reply in TikTok.</p>
-        <div class="meta2"><a class="linkbtn" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">Reply</a><span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span></div>
-      </div></div>
+      <div><b>${fmtN(v.comment_count)}</b> comments · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div>
     </div>`).join("")
       : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
-    h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so this shows comment counts per video. Tap a video in the TikTok app to read and reply.</p>`;
     return h;
   }
   h += cs.length ? cs.map(commentRow).join("") : `<div class="panel"><div class="empty">${CFILTER==="reply" ? "Nothing waiting. You've answered everyone." : "No comments yet."}</div></div>`;
