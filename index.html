@@ -574,12 +574,12 @@ function viewSettings(){
   return `<h1>Settings</h1>
   <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
     return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? esc(TT.user.display_name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
-  ${tok ? `<h2>Refresh button</h2><div class="panel"><div class="small">GitHub key saved and locked behind your password. Refresh is ready on any device where you enter your password.</div></div>` : `<h2>Refresh button</h2><div class="panel">
+  ${tok ? `` : `<h2>Refresh button</h2><div class="panel">
     <div class="small">Paste your GitHub key once. It locks behind your Post HQ password, so you never paste it again on any device.</div>
     <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="text" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button></div>
   </div>`}
-  ${TT.user ? `<h2>TikTok connection</h2><div class="panel"><div class="small">Connected as ${esc(TT.user.display_name||"@people.tells")}. Keys are locked behind your password — nothing more to do here.</div></div>` : `<h2>TikTok connection</h2><div class="panel">
+  ${TT.user ? `` : `<h2>TikTok connection</h2><div class="panel">
     <div class="small">Paste the TikTok client key and client secret once, then tap Connect. They lock behind your Post HQ password, so you never paste them again on any device.</div>
     <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
     <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
