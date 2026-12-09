@@ -140,9 +140,17 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .wcard.done{opacity:.62}
 .pill.posted{background:#E3F3E8;color:#1E6B3A}
 .pill.failed{background:#FBE3E1;color:#A3271F}
-.platrow{display:flex;align-items:center;gap:8px;margin-top:8px}
-.platrow .pf{flex:0 0 92px}
-.platrow input{flex:1;min-width:0}
+.platrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.platrow .pf{flex:0 0 auto}
+.platrow input{flex:1 1 180px;min-width:0;max-width:100%}
+.platrow .small{flex:0 0 auto}
+.wdetail{max-width:100%;box-sizing:border-box;overflow:hidden}
+.wdetail textarea,.wdetail input{max-width:100%}
+@media (max-width:480px){
+  .platrow{display:grid;grid-template-columns:auto 1fr;align-items:center}
+  .platrow input{grid-column:1/-1;width:100%}
+  .wdetail{padding:12px}
+}
 .savestat{font-size:13px;margin-top:10px;min-height:18px}
 .savestat.ok{color:var(--ok);font-weight:600}
 .savestat.bad{color:var(--signal);font-weight:600}
