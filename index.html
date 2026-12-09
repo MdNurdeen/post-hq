@@ -271,9 +271,10 @@ const pf = p => `<span class="pf pf-${p}"><i></i>${P[p]}</span>`;
 const norm = s => (s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim();
 
 // ---------- master schedule (schedule.json in the repo; Post HQ is the boss) ----------
-// Videos are NOT pre-scheduled inside YouTube/Instagram/TikTok. This file is the
-// one schedule; the posting script reads it, posts at these times, and marks each
-// platform posted with its url. Format documented in SCHEDULE.md.
+// Videos ARE pre-scheduled inside YouTube, Meta Business Suite and TikTok by
+// Noor's laptop script, run once before the week starts (and again after any
+// Post HQ edit). The laptop does not need to stay awake for posts to go live.
+// This file is the one master plan the script applies. See SCHEDULE.md.
 let SCHED = null, SCHED_STATE = "loading";
 async function loadSchedule(){
   try {
@@ -339,7 +340,7 @@ async function saveScheduleEdit(id){
     else if (cur.status !== 404) throw new Error("GitHub said " + cur.status + " reading schedule.json");
     const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:`Post HQ: update ${id} in master schedule`, content:b64utf8(JSON.stringify(SCHED, null, 2) + "\n"), ...(sha?{sha}:{})})});
     if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
-    say(`Saved. ${id} is updated in the master schedule — the posting script will follow the new time and caption.`, true);
+    say(`Saved. ${id} is updated in the master schedule — run the scheduling script on your laptop to apply it to YouTube, Meta Business Suite and TikTok.`, true);
     setTimeout(render, 1200);
   } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); }
 }
@@ -664,7 +665,7 @@ function viewWeek(){
       ${ORDER.map(p => { const s = v.platforms[p] || {}; return `<div class="platrow">${pf(p)}<input id="time-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}"><span class="small">${s.status === "posted" ? (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Posted ✓</a>` : "Posted ✓") : esc(s.status || "scheduled")}</span></div>`; }).join("")}
       <div class="btns" style="margin-top:14px"><button class="btn" onclick="saveScheduleEdit('${v.id}')">Save to master schedule</button></div>
       <div class="savestat" id="savestat-${v.id}"></div>
-      <div class="small">Videos are not pre-scheduled inside YouTube, Instagram or TikTok. The posting script reads this schedule and posts at these times, so a change here is the change everywhere.</div></div>`;
+      <div class="small">Videos are pre-scheduled inside YouTube, Meta Business Suite and TikTok by the laptop script, run once before the week starts. Edit here anytime — then run the script on your laptop once to apply the change on the platforms. The laptop does not need to stay on for posts to go live.</div></div>`;
   }
   const older = stories().filter(x => !schedIdFor(x.title)).slice(0,4);
   if (older.length) h += `<div class="day"><b>Posted before this schedule</b></div>` + older.map(x => `<button class="wcard done" onclick="go('posts')"><div class="wthumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div><div><div class="title">${esc(firstLine(x.title))}</div><div class="small" style="margin-top:3px">${fmtN(x.views)} views across platforms</div></div></button>`).join("");
@@ -801,7 +802,7 @@ function viewSettings(){
   </div>`}
   <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render()">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
   <h2>Master schedule</h2><div class="panel">
-    <div class="small">Post HQ holds one master schedule in <b>schedule.json</b> in your post-hq repo. The Week tab edits it, and the posting script follows it — videos are not pre-scheduled inside YouTube, Instagram or TikTok. Each video has a private ID (like PT-2026-001) shown in Week, Stories and Comments so you can track the same video everywhere.</div>
+    <div class="small">Post HQ holds one master schedule in <b>schedule.json</b> in your post-hq repo. The Week tab edits it; the laptop script pre-schedules the week inside YouTube, Meta Business Suite and TikTok in one run, then the laptop can stay off. After an edit here, run the script once to apply it. Each video has a private ID (like PT-2026-001) shown in Week, Stories and Comments so you can track the same video everywhere.</div>
     <div class="btns"><button class="btn quiet" onclick="go('week')">Open Week</button>${repo ? `<a class="btn quiet" href="https://github.com/${esc(repo)}/blob/main/SCHEDULE.md" target="_blank" rel="noopener">Schedule format</a>` : ""}</div>
   </div>
   <h2>On this phone</h2><div class="panel">

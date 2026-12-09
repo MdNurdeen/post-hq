@@ -1,12 +1,34 @@
 # Post HQ master schedule — `schedule.json`
 
-Post HQ holds **one** master schedule: `schedule.json` in this repo.
-Videos are **not** pre-scheduled inside YouTube, Instagram or TikTok.
-The posting script reads this file, posts each video at its scheduled
-time, and writes the result back into the same file. Editing a video in
-the Post HQ **Week** tab (caption, first comment, date/time per platform)
-saves straight into this file, so a change in Post HQ is the change
-everywhere.
+Post HQ holds **one** master schedule: `schedule.json` in this repo
+(online on GitHub — it does not live only on the laptop).
+
+## How posting works (Noor, Dec 9, 2026)
+
+Videos are **pre-scheduled inside the platforms**: YouTube, Meta
+Business Suite (Instagram/Facebook) and TikTok. The scheduling script
+runs on Noor's laptop **once before the week starts** (e.g. Monday),
+schedules the whole week on every platform, and then the laptop can
+stay off — the platforms publish at the scheduled times by themselves.
+The script does **not** run at 7 AM / 7 PM for each post; that would
+be live posting and would need the laptop awake every time.
+
+Editing in Post HQ (caption, first comment, date/time per platform)
+saves straight into this master file from any device. The platforms do
+not change yet at that moment. To apply an edit, Noor runs the
+scheduling script once on the laptop; it compares the master file
+against what it already scheduled on each platform and updates only
+the changed posts (move time, edit caption, or delete + re-schedule
+where a platform cannot edit a scheduled post). Then the laptop can
+go off again.
+
+Until the script takes over (planned next week), Muse's 7 AM / 7 PM
+posting jobs read this same master file before posting, so Post HQ
+edits already take effect.
+
+Note: first comments and pins cannot be pre-scheduled on the
+platforms. They still need a step after each post goes live (comment
+sweep / Muse / Noor in the app).
 
 ## Format
 
@@ -14,16 +36,16 @@ everywhere.
 {
   "version": 1,
   "timezone": "America/Halifax",
-  "updated_at": "2026-12-09T17:55:00-04:00",
+  "updated_at": "2026-12-09T18:40:00-04:00",
   "videos": [
     {
-      "id": "PT-2026-001",
-      "slug": "new-wardrobe",
-      "title": "New Wardrobe",
-      "youtube_title": "The Makeover: Turning Him Into Her Ex",
-      "caption": "She bought Leo a whole new wardrobe…",
-      "first_comment": "A whole new wardrobe — all in her ex's size. Coincidence?",
-      "file": "peopletells-batch5-new-wardrobe.mp4",
+      "id": "PT-2026-008",
+      "slug": "she-begged-him-to-open-up",
+      "title": "She Begged Him to Open Up",
+      "youtube_title": "Punished for Opening Up: She Begged Him to Talk",
+      "caption": "She begged Leo to open up. Then he did.…",
+      "first_comment": "She begged him to open up, then used it against him — seen that one?",
+      "file": "peopletells-batch5-she-begged-him-to-open-up.mp4",
       "thumbnail": "data:image/jpeg;base64,…",
       "platforms": {
         "instagram": { "time": "2026-12-09T19:00:00-04:00", "status": "scheduled", "post_id": null, "url": null },
@@ -46,28 +68,42 @@ everywhere.
 - `caption` — caption/description text (Instagram/Facebook wording;
   reuse for TikTok/YouTube description unless the script formats its own).
 - `first_comment` — post immediately after publishing; pin where the
-  platform allows.
-- `file` — video file name the posting script should look for.
+  platform allows. Cannot be pre-scheduled.
+- `file` — video file name the scheduling script should look for.
 - `thumbnail` — small JPEG data URI for the Week card (display only).
 - `platforms.<platform>.time` — ISO 8601 with offset, in `timezone`.
   Each platform can have its own time.
 - `platforms.<platform>.status` — one of:
-  - `scheduled` — waiting for its time; the script should post it.
+  - `scheduled` — in the master plan; the script pre-schedules it on
+    the platform (or already has — see `native_id`).
   - `posted` — live. `post_id` and `url` must be filled in.
-  - `failed` — the script tried and could not post; Post HQ flags it.
+  - `failed` — the script could not schedule/post it; Post HQ flags it.
 - `platforms.<platform>.post_id` / `.url` — platform post ID and public
   URL once posted, otherwise `null`.
+- `platforms.<platform>.native_id` — ID of the pre-scheduled post
+  inside the platform, written by the script after scheduling, so a
+  later run can find and update that exact scheduled post.
+- `platforms.<platform>.applied` — what the script last applied on the
+  platform: `{ "time": …, "caption_hash": … }`. On a re-run, the
+  script compares the master entry against `applied` and only touches
+  platform posts that actually changed.
 
-## Contract for the posting script
+## Contract for the scheduling script (laptop, once a week + after edits)
 
-1. Read `schedule.json` fresh before each run (Noor may have edited it
-   in Post HQ minutes earlier — never cache an old copy).
-2. For every platform entry with `status: "scheduled"` whose `time` has
-   arrived, post the video (`file`, `caption`, `youtube_title` on
-   YouTube), then post `first_comment` and pin it where possible.
-3. Immediately write back: `status: "posted"`, `post_id`, `url`, and
-   update the top-level `updated_at`. If posting fails, write
-   `status: "failed"` instead of leaving it `scheduled`.
+1. Read `schedule.json` fresh from GitHub before each run (Noor may
+   have edited it in Post HQ minutes earlier — never cache an old copy).
+2. For every platform entry with `status: "scheduled"`:
+   - No `native_id` yet → pre-schedule it on the platform at `time`
+     with `caption` / `youtube_title`, then write back `native_id`
+     and `applied`.
+   - `native_id` exists but master `time`/`caption` differ from
+     `applied` → update that scheduled post on the platform (or
+     delete + re-schedule where editing is not offered), then update
+     `applied`.
+   - Unchanged → leave it alone.
+3. Write results back into `schedule.json` in the repo and update the
+   top-level `updated_at`. If scheduling fails on a platform, write
+   `status: "failed"` for that platform instead of leaving it silent.
 4. Never change `id`, and never delete entries — posted entries are the
    record Post HQ uses to match views/comments back to the video.
-5. New videos get the next sequential ID (`PT-2026-008`, …).
+5. New videos get the next sequential ID.

@@ -2,7 +2,7 @@
   "version": 1,
   "timezone": "America/Halifax",
   "updated_at": "2026-12-09T18:36:00-04:00",
-  "note": "Master schedule for Post HQ. Edit in the Post HQ Week tab, or by hand. See SCHEDULE.md. Videos are NOT pre-scheduled inside YouTube/Instagram/TikTok; the posting script posts at these times and marks each platform posted with its url.",
+  "note": "Master schedule for Post HQ. Edit in the Post HQ Week tab. Noor's laptop script runs once before the week starts and pre-schedules every post inside YouTube, Meta Business Suite (Instagram/Facebook) and TikTok; platforms publish on their own, laptop can stay off. After a Post HQ edit, run the script once on the laptop to apply the change to the already-scheduled platform posts. See SCHEDULE.md.",
   "videos": [
     {
       "id": "PT-2026-000",
