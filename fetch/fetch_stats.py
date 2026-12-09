@@ -110,12 +110,11 @@ def youtube(cfg):
                               "at": r["snippet"].get("publishedAt"),
                               "mine": (r["snippet"].get("authorChannelId") or {}).get("value") == cid}
                              for r in (t.get("replies") or {}).get("comments", [])), key=lambda r: r["at"] or "")
-            last_mine = (thread[-1]["mine"] if thread else mine)
-            answered = last_mine
+            answered = any(r["mine"] for r in thread)      # we answered at least once
             comments.append({"post_id": vid, "post_title": titles.get(vid, ""), "author": c.get("authorDisplayName", ""),
                              "text": c.get("textOriginal", ""), "at": c.get("publishedAt"), "likes": c.get("likeCount", 0),
                              "url": f"https://www.youtube.com/watch?v={vid}&lc={t['id']}",
-                             "replied": answered, "mine": mine, "thread": thread})
+                             "replied": answered, "mine": mine, "thread": thread, "id": t["id"]})
     except Exception as e:  # comments disabled, etc.
         warnings.append(f"YouTube comments: {e}")
     st = ch.get("statistics", {})
@@ -209,7 +208,7 @@ def instagram(cfg, meta):
                     comments.append({"post_id": m["id"], "post_title": posts[-1]["title"], "author": c.get("username", ""),
                                      "text": c.get("text", ""), "at": c.get("timestamp"), "likes": c.get("like_count", 0),
                                      "url": m.get("permalink", ""),
-                                     "replied": bool(thread) and thread[-1]["mine"],
+                                     "replied": any(r["mine"] for r in thread), "id": c.get("id"),
                                      "mine": (c.get("username") or "").lower() == own, "thread": thread})
             except Exception as e:
                 warnings.append(f"Instagram comments: {e}")

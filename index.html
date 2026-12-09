@@ -138,6 +138,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .meta2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--soft);margin-top:3px}
 .thread{margin:10px 0 0 40px;display:flex;flex-direction:column;gap:10px}
 .thread .av{width:24px;height:24px;font-size:11px}
+.linkbtn{font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;padding:2px 0}
 .needs{font-size:12px;font-weight:600;color:var(--signal);border:1px solid var(--signal);border-radius:999px;padding:1px 8px}
 
 /* forms */
@@ -471,7 +472,17 @@ function viewPlatformPosts(p){
   return h;
 }
 
-const needsReply = c => c.replied === false && !c.mine;
+const cKey = c => c.id || `${c.platform}|${c.author}|${c.at}`;
+const ignored = () => { try { return JSON.parse(store.get("phq_ignored") || "[]") } catch(e){ return [] } };
+const isIgnored = c => ignored().includes(cKey(c));
+function toggleIgnore(k){
+  const list = ignored(), i = list.indexOf(k);
+  if (i >= 0) list.splice(i, 1); else list.push(k);
+  store.set("phq_ignored", JSON.stringify(list.slice(-500)));
+  render(); toast(i >= 0 ? "Back in Needs reply." : "Ignored. It won't show in Needs reply.");
+}
+// Needs reply = nobody from the channel has answered in the thread yet, and you haven't chosen to ignore it.
+const needsReply = c => !c.mine && !c.replied && !(c.thread||[]).some(r => r.mine) && !isIgnored(c);
 function allComments(){
   const b = brand();
   return ORDER.flatMap(p => ((b.platforms[p]||{}).comments||[]).map(c => ({...c, platform:p}))).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
@@ -490,7 +501,11 @@ function bubble(author, text, at, mine, extra){
 }
 function commentRow(c){
   const th = postThumb(c);
-  const status = needsReply(c) ? `<span class="needs">Needs reply</span>` : c.replied ? `<span>Replied</span>` : "";
+  const k = esc(cKey(c)).replace(/'/g,"&#39;");
+  const answered = c.replied || (c.thread||[]).some(r => r.mine);
+  const status = needsReply(c) ? `<span class="needs">Needs reply</span><button class="linkbtn" onclick="toggleIgnore('${k}')">Ignore</button>`
+    : answered ? `<span>Replied</span>`
+    : isIgnored(c) ? `<span>Ignored</span><button class="linkbtn" onclick="toggleIgnore('${k}')">Undo</button>` : "";
   return `<div class="cm">
     <a class="vid" href="${esc(c.url||"#")}" target="_blank" rel="noopener">
       <span class="cthumb" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></span>
