@@ -459,7 +459,8 @@ function viewPlatformPosts(p){
   const d = brand().platforms[p] || {};
   const posts = (d.posts||[]).slice().sort((a,b)=>(b.published_at||"").localeCompare(a.published_at||""));
   const tv = posts.reduce((n,x)=>n+(x.views||0),0), tl = posts.reduce((n,x)=>n+(x.likes||0),0), tc = posts.reduce((n,x)=>n+(x.comments||0),0);
-  let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? "Waiting on TikTok's review." : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
+  let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? (TT.user ? `${esc(TT.user.display_name||"TikTok")}, ${fmtN(TT.user.follower_count)} followers` : "Connect TikTok to see followers and video stats here.") : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
+  if (p === "tiktok" && !d.ok) return h + tiktokPanel();
   if (!d.ok) return h;
   h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
@@ -539,6 +540,12 @@ function viewSettings(){
     <div class="small" style="margin-top:8px">${tokInfo}</div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button>${tok ? `<button class="btn quiet" onclick="store.del('phq_token');render();toast('Key removed.')">Remove key</button>` : ""}</div>
   </div>
+  <h2>TikTok connection</h2><div class="panel">
+    <div class="small">Paste the TikTok app client key and client secret from the TikTok developer portal (sandbox keys for the review demo). They stay on this device only and are never uploaded.</div>
+    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
+    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
+    <div class="btns"><button class="btn" onclick="saveTikTokKeys()">Save TikTok keys</button><button class="btn quiet" onclick="connectTikTok()">Connect TikTok</button></div>
+  </div>
   <h2>On this phone</h2><div class="panel">
     <div class="small">To open Post HQ like an app: in Safari tap Share, then Add to Home Screen.</div>
     <div class="btns"><button class="btn quiet" onclick="store.del('phq_pw');location.reload()">Lock Post HQ</button></div>
@@ -550,6 +557,90 @@ function saveTok(){
   if (r) store.set("phq_repo", r);
   if (t) store.set("phq_token", t);
   render(); toast(t ? "Key saved." : "Saved.");
+}
+
+
+// ---------- TikTok Login Kit (read-only) ----------
+const TT_REDIRECT = "https://mdnurdeen.github.io/post-hq/";
+let TT = {user:null, videos:[], busy:false, error:""};
+function saveTikTokKeys(){
+  const k = $("#ttKeyIn").value.replace(/\s+/g,""), sec = $("#ttSecretIn").value.replace(/\s+/g,"");
+  if (k) store.set("phq_tt_key", k);
+  if (sec) store.set("phq_tt_secret", sec);
+  render(); toast("TikTok keys saved on this device.");
+}
+function connectTikTok(){
+  const key = store.get("phq_tt_key");
+  if (!key){ go("settings"); toast("Paste your TikTok client key in Settings first.", true); return; }
+  const state = Math.random().toString(36).slice(2);
+  store.set("phq_tt_state", state);
+  const u = "https://www.tiktok.com/v2/auth/authorize/?client_key=" + encodeURIComponent(key)
+    + "&scope=" + encodeURIComponent("user.info.basic,user.info.stats,video.list")
+    + "&response_type=code&redirect_uri=" + encodeURIComponent(TT_REDIRECT)
+    + "&state=" + encodeURIComponent(state);
+  location.href = u;
+}
+async function ttFetch(path, opt={}){
+  const tok = store.get("phq_tt_token");
+  const r = await fetch("https://open.tiktokapis.com" + path, {...opt, headers:{Authorization:"Bearer " + tok, "Content-Type":"application/json", ...(opt.headers||{})}});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || (j.error && j.error.code && j.error.code !== "ok")) throw new Error((j.error && j.error.message) || ("TikTok said " + r.status));
+  return j.data || {};
+}
+async function loadTikTok(){
+  if (!store.get("phq_tt_token") || TT.busy) return;
+  TT.busy = true;
+  try {
+    TT.user = (await ttFetch("/v2/user/info/?fields=open_id,display_name,avatar_url,follower_count,likes_count,video_count")).user || null;
+    const v = await ttFetch("/v2/video/list/?fields=id,title,cover_image_url,share_url,create_time,view_count,like_count,comment_count,share_count", {method:"POST", body: JSON.stringify({max_count:20})});
+    TT.videos = v.videos || [];
+    TT.error = "";
+  } catch(e){ TT.error = e.message; }
+  TT.busy = false;
+  if (DATA) render();
+}
+async function handleTikTokReturn(){
+  const q = new URLSearchParams(location.search);
+  const code = q.get("code"), err = q.get("error");
+  if (!code && !err) { loadTikTok(); return; }
+  history.replaceState({}, "", location.pathname);
+  TAB = "posts"; PFILTER = "tiktok";
+  if (err){ TT.error = "TikTok sign-in was cancelled or denied."; return; }
+  const key = store.get("phq_tt_key"), sec = store.get("phq_tt_secret");
+  if (!key || !sec){ TT.error = "Add the TikTok client key and secret in Settings, then connect again."; return; }
+  TT.busy = true;
+  try {
+    const body = new URLSearchParams({client_key:key, client_secret:sec, code, grant_type:"authorization_code", redirect_uri:TT_REDIRECT});
+    const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error_description || j.message || ("TikTok said " + r.status));
+    store.set("phq_tt_token", j.access_token);
+    if (j.refresh_token) store.set("phq_tt_refresh", j.refresh_token);
+    TT.busy = false;
+    await loadTikTok();
+    toast("TikTok connected.");
+  } catch(e){ TT.busy = false; TT.error = "Could not finish TikTok sign-in: " + e.message; if (DATA) render(); }
+}
+function tiktokPanel(){
+  if (TT.busy) return `<div class="panel"><div class="empty">Connecting to TikTok…</div></div>`;
+  if (!TT.user){
+    return `<div class="panel">
+      <div class="small">Post HQ reads your TikTok follower count and video views, likes, and comment counts. It never posts or changes anything.</div>
+      ${TT.error ? `<p class="small" style="margin-top:8px">${esc(TT.error)}</p>` : ""}
+      <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
+    </div>`;
+  }
+  const tv = TT.videos.reduce((n,x)=>n+(x.view_count||0),0), tl = TT.videos.reduce((n,x)=>n+(x.like_count||0),0), tc = TT.videos.reduce((n,x)=>n+(x.comment_count||0),0);
+  let h = `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(TT.user.follower_count)}</span><span class="small">followers, ${fmtN(TT.user.likes_count)} total likes, ${fmtN(TT.user.video_count)} videos</span></div>`;
+  h += `<div class="panel" style="margin-top:12px"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel" style="margin-top:12px">` + (TT.videos.length ? TT.videos.map(x => `<div class="story">
+      <div class="thumb" ${x.cover_image_url ? `style="background-image:url('${esc(x.cover_image_url)}')"` : ""}></div>
+      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title||"TikTok video")}</a>
+        <div class="total"><span class="num">${fmtN(x.view_count)}</span><span class="small">views</span></div>
+        <div class="small">${fmtN(x.like_count)} likes, ${fmtN(x.comment_count)} comments${x.share_count!=null?`, ${fmtN(x.share_count)} shares`:""}</div>
+      </div></div>`).join("") : `<div class="empty">No videos yet.</div>`) + `</div>`;
+  h += `<div class="btns"><button class="btn quiet" onclick="loadTikTok()">Refresh TikTok stats</button></div>`;
+  return h;
 }
 
 function render(){
@@ -573,6 +664,7 @@ $("#refreshBtn").onclick = refresh;
 $("#unlockBtn").onclick = () => tryUnlock($("#pw").value, $("#remember").checked);
 $("#pw").onkeydown = e => { if (e.key === "Enter") $("#unlockBtn").click(); };
 const saved = store.get("phq_pw");
+handleTikTokReturn();
 if (saved) tryUnlock(saved, true);
 </script>
 </body>
