@@ -646,7 +646,7 @@ function platformChips(cur, fn){
 }
 function setP(p){ PFILTER = p; render(); }
 function setW(w){ WFILTER = w; render(); }
-function weekChips(counts){ return `<div class="chips">${[["queued","Queued"],["scheduled","Scheduled"],["posted","Posted"]].map(([k,l]) => `<button class="chip" aria-pressed="${WFILTER===k}" onclick="setW('${k}')">${l} ${counts[k]}</button>`).join("")}</div>`; }
+function weekChips(counts){ return `<div class="chips">${[["queued","Library"],["scheduled","Scheduled"],["posted","Posted"]].map(([k,l]) => `<button class="chip" aria-pressed="${WFILTER===k}" onclick="setW('${k}')">${l} ${counts[k]}</button>`).join("")}</div>`; }
 
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
@@ -659,13 +659,13 @@ function viewWeek(){
   }
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
-  let h = `<h1>This week</h1><div class="btns" style="margin:12px 0"><button class="btn" style="width:100%" onclick="requestSchedule()">Schedule</button></div><div class="sub">${vids.length} videos in Library. Tap Schedule to schedule what is not scheduled yet. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
+  let h = `<h1>This week</h1><div class="btns" style="margin:12px 0"><button class="btn" onclick="requestSchedule()">Schedule</button></div><div class="sub">${vids.length} videos in Library. Tap Schedule to schedule what is not scheduled yet. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
   const secOf = v => ORDER.every(p => effStatus(v,p) === "posted") ? "Posted"
     : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled" : "Queued";
   const counts = {queued: vids.filter(v => secOf(v)==="Queued").length, scheduled: vids.filter(v => secOf(v)==="Scheduled").length, posted: vids.filter(v => secOf(v)==="Posted").length};
   h += weekChips(counts);
   const ordered = vids.filter(v => secOf(v).toLowerCase() === WFILTER);
-  if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing ${WFILTER} right now.</div></div>`;
+  if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing here right now.</div></div>`;
   let lastDay = "", section = "";
   for (const v of ordered){
 
@@ -694,8 +694,6 @@ function viewWeek(){
       <div class="savestat" id="savestat-${v.id}"></div>
       <div class="small">Videos are pre-scheduled inside YouTube, Meta Business Suite and TikTok by the laptop script, run once before the week starts. Edit here anytime — then run the script on your laptop once to apply the change on the platforms. The laptop does not need to stay on for posts to go live.</div></div>`;
   }
-  const older = stories().filter(x => !schedIdFor(x.title)).slice(0,4);
-  if (older.length) h += `<div class="day"><b>Posted before this schedule</b></div>` + older.map(x => `<button class="wcard done" onclick="go('posts')"><div class="wthumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div><div><div class="title">${esc(firstLine(x.title))}</div><div class="small" style="margin-top:3px">${fmtN(x.views)} views across platforms</div></div></button>`).join("");
   return h;
 }
 
