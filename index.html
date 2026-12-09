@@ -472,7 +472,10 @@ function setP(p){ PFILTER = p; render(); }
 
 function viewWeek(){
   const all = slots().filter(s => PFILTER === "all" || s.platform === PFILTER);
-  if (!all.length) return `<h1>This week</h1><div class="panel" style="margin-top:14px">Nothing is scheduled yet. After the Mac's weekly run, every video and its times show up here.</div>`;
+  if (!all.length){
+    const demo=[["Tomorrow","Thu, Dec 10",[["New Wardrobe","7:00 AM"],["She Posts Him Daily","7:00 PM"]]],["Friday","Fri, Dec 11",[["She Had His Passcode","7:00 AM"],["The Two-Week Break","7:00 PM"]]],["Saturday","Sat, Dec 12",[["Just One Weekend","7:00 AM"],["The Fake Profile","7:00 PM"]]]];
+    return `<h1>This week</h1><div class="sub">Preview — nothing is scheduled in Post HQ yet. This is how your week will look.</div>` + demo.map(([label,sub,items])=>`<div class="day"><b>${label}<span>${sub}</span></b><div class="panel" style="padding:2px 16px">`+items.map(([t,time],i)=>`<div class="wk" ${i===0?'style="border-top:0"':""}><div class="title">${t}</div><div class="row"><span>Instagram <span class="small">${time}</span> <span class="state s-upcoming">Scheduled</span></span><span>YouTube <span class="small">${time}</span> <span class="state s-upcoming">Scheduled</span></span><span>TikTok <span class="small">${time}</span> <span class="state s-upcoming">Scheduled</span></span></div></div>`).join("")+`</div></div>`).join("");
+  }
   const days = new Map();
   for (const s of all){ const k = dayKey(s.time); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   let h = `<h1>This week</h1><div class="sub">${all.filter(s=>s.status==="posted").length} posted, ${all.filter(s=>s.status==="upcoming").length} scheduled${all.some(isProblem) ? `, ${all.filter(isProblem).length} need you` : ""}</div>` + platformChips(PFILTER, "setP");
