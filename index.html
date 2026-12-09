@@ -420,7 +420,7 @@ function viewStories(){
         <div class="small">${s.at ? fmtDay(s.at) : ""}</div>
         <div class="total"><span class="num">${fmtN(s.views)}</span><span class="small">views, ${fmtN(s.likes)} likes, ${fmtN(s.comments)} comments</span></div>
         ${shareBar(ORDER.map(p => ({p, v:(s.per[p]||{}).views||0})))}
-        <div class="per">${ORDER.filter(p => s.per[p]).map(p => `<a href="${esc(s.per[p].url||"#")}" target="_blank" rel="noopener">${pf(p)}</a><span class="v">${fmtN(s.per[p].views)} views, ${fmtN(s.per[p].likes)} likes, ${fmtN(s.per[p].comments)} comments${s.per[p].shares!=null?`, ${fmtN(s.per[p].shares)} shares`:""}</span>`).join("")}</div>
+        <div class="per">${ORDER.filter(p => s.per[p]).map(p => `<a href="${esc(s.per[p].url||"#")}" target="_blank" rel="noopener">${pf(p)}</a><span class="v">${fmtN(s.per[p].views)} views, ${fmtN(s.per[p].likes)} likes</span>`).join("")}</div>
       </div></div>`).join("");
   return h + `</div>`;
 }
