@@ -346,6 +346,22 @@ async function saveScheduleEdit(id){
 }
 
 
+async function requestSchedule(){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo){ toast("No GitHub key on this device. Add it in Settings (Update keys) first.", true); return; }
+  if (!confirm("Schedule the rest of the week now? Your laptop must be on and awake — its watcher will read the Library sheet and schedule only what changed.")) return;
+  toast("Sending schedule request…");
+  try {
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    let sha; const cur = await gh("/contents/schedule-request.json");
+    if (cur.ok) sha = (await cur.json()).sha;
+    const body = {requested_at:new Date().toISOString(), week:(SCHED&&SCHED.week_start)||null, source:"post-hq-app"};
+    const r = await gh("/contents/schedule-request.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule request", content:b64utf8(JSON.stringify(body,null,2)+"\n"), ...(sha?{sha}:{})})});
+    if (!r.ok) throw new Error("GitHub said " + r.status);
+    toast("Schedule request sent. Keep your laptop on — the watcher picks it up within a minute and schedules only what changed.");
+  } catch(e){ toast("Request NOT sent: " + e.message, true); }
+}
+
 // ---------- decrypt (matches fetch/lockbox.py) ----------
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function unlockBox(text, password){
@@ -639,7 +655,7 @@ function viewWeek(){
   }
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
-  let h = `<h1>This week</h1><div class="sub">${vids.length - nPosted} scheduled, ${nPosted} posted. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
+  let h = `<h1>This week</h1><button class="primary" style="width:100%;padding:14px;font-size:17px;margin:10px 0" onclick="requestSchedule()">Schedule</button><div class="sub">${vids.length - nPosted} scheduled, ${nPosted} posted. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
   let lastDay = "";
   for (const v of vids){
     const first = schedEarliest(v), dk = first ? dayKey(first) : "";
