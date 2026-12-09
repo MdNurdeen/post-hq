@@ -200,50 +200,57 @@ def instagram(bot: Bot, post, when: datetime, meta):
     date_long = when.strftime("%b %-d, %Y")
     hh, mm, ap = when.strftime("%I"), when.strftime("%M"), when.strftime("%p")
 
+    def date_boxes():
+        return p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).all()
+
     def set_dates():
-        boxes = p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).all()
+        boxes = date_boxes()
         if not boxes:
             raise StepFailed("no date boxes")
         for box in boxes:                      # one for Facebook, one for Instagram
-            box.click()
+            box.focus()
             p.keyboard.press("ControlOrMeta+A")
             p.keyboard.type(date_slash, delay=40)
-            p.keyboard.press("Enter")
+            p.keyboard.press("Tab")            # Tab (not Enter/Escape) closes the calendar and keeps the date
             bot.pause(0.5, 1)
-        p.keyboard.press("Escape")
+        bad = [b.input_value() for b in date_boxes() if b.input_value() != date_long]
+        if bad:
+            raise StepFailed(f"date shows {bad[0]}")
     bot.step(f"Set the date to {date_long} (Facebook and Instagram)", set_dates,
              hint=f"Set both dates to {date_long}.")
 
+    want_h, want_m, want_pm = str(int(hh)), int(mm), 1 if ap == "PM" else 0
+
+    def spins(label):
+        return p.locator(f'input[role="spinbutton"][aria-label="{label}"]').filter(visible=True).all()
+
+    def times_ok():
+        hs, ms, ps = spins("hours"), spins("minutes"), spins("meridiem")
+        return (hs and all(x.get_attribute("aria-valuenow") == want_h for x in hs)
+                and all(int(x.get_attribute("aria-valuenow") or -1) == want_m for x in ms)
+                and all(int(x.get_attribute("aria-valuenow") or -1) == want_pm for x in ps))
+
     def set_times():
-        hours = p.get_by_role("spinbutton", name=re.compile("hour", re.I)).filter(visible=True).all()
-        if not hours:
+        hs, ms, ps = spins("hours"), spins("minutes"), spins("meridiem")
+        if not hs:
             raise StepFailed("no time boxes")
-        mins = p.get_by_role("spinbutton", name=re.compile("minute", re.I)).filter(visible=True).all()
-        mers = p.get_by_role("spinbutton", name=re.compile("meridiem|am/pm|period", re.I)).filter(visible=True).all()
-        for i, h in enumerate(hours):          # Facebook row, then Instagram row
-            h.click()
-            p.keyboard.type(hh, delay=60)
-            if i < len(mins):
-                mins[i].click()
-                p.keyboard.type(mm, delay=60)
-            if i < len(mers):
-                mers[i].click()
-                p.keyboard.type(ap[0], delay=60)
-            bot.pause(0.4, 0.8)
+        for i in range(len(hs)):               # Facebook row, then Instagram row
+            for box, text in ((hs[i], hh), (ms[i] if i < len(ms) else None, mm),
+                              (ps[i] if i < len(ps) else None, ap[0])):
+                if box is None:
+                    continue
+                box.focus()
+                p.keyboard.type(text, delay=80)
+                bot.pause(0.2, 0.4)
+        p.keyboard.press("Tab")
+        bot.pause(0.5, 1)
+        if not times_ok():
+            raise StepFailed("time didn't take")
     bot.step(f"Set the time to {when:%-I:%M %p} (Facebook and Instagram)", set_times,
              hint=f"Set both times to {when:%-I:%M %p}.")
 
-    def meta_ok():
-        dates = [b.input_value() for b in p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).all()]
-        if not dates or not all(d in (date_slash, date_long) or d.strip() == date_long for d in dates):
-            return False
-        def val(loc):
-            return (loc.get_attribute("aria-valuetext") or loc.inner_text() or "").strip().upper()
-        hrs = [val(x) for x in p.get_by_role("spinbutton", name=re.compile("hour", re.I)).filter(visible=True).all()]
-        mns = [val(x) for x in p.get_by_role("spinbutton", name=re.compile("minute", re.I)).filter(visible=True).all()]
-        return (hrs and all(h.lstrip("0") == hh.lstrip("0") for h in hrs)
-                and all(m == mm for m in mns))
-    bot.check(f"Check both rows show {date_long} {when:%-I:%M %p}", meta_ok,
+    bot.check(f"Check both rows show {date_long} {when:%-I:%M %p}",
+              lambda: all(b.input_value() == date_long for b in date_boxes()) and times_ok(),
               hint=f"Make sure Facebook AND Instagram both say {date_long} at {when:%-I:%M %p}.")
 
     if bot.final_click("Schedule", lambda: p.get_by_role("button", name=re.compile(r"^Schedule$")).filter(visible=True).last.click()):
