@@ -668,9 +668,9 @@ function viewWeek(){
     h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()">
       <div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div>
       <div><div class="title">${esc(v.title)}<span class="idchip">${esc(v.id)}</span></div>
-      <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : dk === tk ? "Goes out today" : "Scheduled"}</div>
+      <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => (v.platforms[p]||{}).status === "scheduled") ? "Scheduled on all platforms" : ORDER.some(p => (v.platforms[p]||{}).status === "scheduled") ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
-        return `<span class="pill${s.status === "posted" ? " posted" : s.status === "failed" ? " failed" : " on"}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""}${s.status === "posted" ? " ✓" : s.status === "failed" ? " ✕" : ""}</span>`; }).join("")}</div>
+        return `<span class="pill${s.status === "posted" ? " posted" : s.status === "failed" ? " failed" : s.status === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${s.status === "posted" ? "posted ✓" : s.status === "scheduled" ? "scheduled" : s.status === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
       <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></button>`;
     if (open) h += `<div class="wdetail">
       <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
