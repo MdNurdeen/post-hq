@@ -121,7 +121,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 /* comments */
 .chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:1 0 auto;padding:8px 12px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:14px;font-weight:500;white-space:nowrap}
+.chip{flex:1 1 0;min-width:0;padding:8px 4px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
 .cm{padding:16px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-bottom:12px}
 .panel .cm{border:0;border-radius:0;margin:0;padding:14px 0;background:none;border-top:1px solid var(--line)}
@@ -568,7 +568,14 @@ function viewComments(){
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
     ["reply","all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
-    h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px"><div class="small">${esc(v.title||"TikTok video")}</div><div style="margin-top:6px"><b>${fmtN(v.comment_count)}</b> comments · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div></div>`).join("")
+    h += TT.videos.length ? TT.videos.map(v => `<div class="cm">
+      <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">
+        <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
+        <span class="vtitle"><span>${esc(v.title||"TikTok video")}</span>${pf("tiktok")}</span>
+      </a>
+      <div class="msg"><span class="av">💬</span><div class="mbody"><p><b>${fmtN(v.comment_count)} comments</b></p>
+      <div class="meta2"><span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span>${v.share_count!=null?`<span>${fmtN(v.share_count)} shares</span>`:""}</div></div></div>
+    </div>`).join("")
       : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
     h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so this shows comment counts per video. Tap a video in the TikTok app to read and reply.</p>`;
     return h;
