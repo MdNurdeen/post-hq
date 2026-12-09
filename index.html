@@ -593,7 +593,7 @@ function viewComments(){
   const open = every.filter(needsReply).length;
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
-    <div class="chips" style="margin-top:14px;margin-bottom:8px"><button class="chip" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')">Needs reply${open?` (${open})`:""}</button></div>
+    <div class="chips" style="margin-top:14px;margin-bottom:8px"><button class="chip" style="font-weight:500" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')">Needs reply${open?` (${open})`:""}</button></div>
     <div class="chips">` +
     ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
@@ -602,7 +602,11 @@ function viewComments(){
         <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
         <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}</span>${pf("tiktok")}</span>
       </a>
-      ${bubble("TikTok", `${fmtN(v.comment_count)} comments on this video`, v.create_time ? new Date(v.create_time*1000).toISOString() : "", false, `<span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span>`)}
+      <div class="msg"><span class="av" style="background:var(--tt);color:#fff">T</span><div class="mbody">
+        <p><b>${fmtN(v.comment_count)} ${v.comment_count===1?"comment":"comments"}</b>${v.create_time?` <span class="small">· ${ago(new Date(v.create_time*1000).toISOString())}</span>`:""}</p>
+        <p>TikTok doesn't share comment text here. Tap to read and reply in TikTok.</p>
+        <div class="meta2"><a class="linkbtn" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">Reply</a><span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span></div>
+      </div></div>
     </div>`).join("")
       : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
     h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so this shows comment counts per video. Tap a video in the TikTok app to read and reply.</p>`;
@@ -685,8 +689,14 @@ async function loadTikTok(){
   TT.busy = true;
   try {
     TT.user = (await ttFetch("/v2/user/info/?fields=open_id,display_name,avatar_url,follower_count,likes_count,video_count")).user || null;
-    const v = await ttFetch("/v2/video/list/?fields=id,title,cover_image_url,share_url,create_time,view_count,like_count,comment_count,share_count", {method:"POST", body: JSON.stringify({max_count:20})});
-    TT.videos = v.videos || [];
+    TT.videos = [];
+    let cursor = 0;
+    for (let page = 0; page < 5; page++){
+      const v = await ttFetch("/v2/video/list/?fields=id,title,cover_image_url,share_url,create_time,view_count,like_count,comment_count,share_count", {method:"POST", body: JSON.stringify({max_count:20, cursor})});
+      TT.videos.push(...(v.videos || []));
+      if (!v.has_more || !v.cursor) break;
+      cursor = v.cursor;
+    }
     TT.error = "";
   } catch(e){ TT.error = e.message; }
   TT.busy = false;
