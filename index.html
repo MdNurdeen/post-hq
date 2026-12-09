@@ -585,8 +585,8 @@ function viewComments(){
   const every = allComments().filter(c => !c.mine);
   const open = every.filter(needsReply).length;
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
-  let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
-    <div class="chips" style="margin-top:14px"><button class="chip" style="flex:0 0 auto;font-weight:500" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')" title="Needs reply">↩${open?` <span style="background:var(--signal);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700">${open}</span>`:""}</button>` +
+  let h = `<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Comments</h1><button aria-pressed="${CFILTER==="reply"}" onclick="setC(CFILTER==='reply'?'all':'reply')" style="display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;border:1px solid ${CFILTER==="reply"?"var(--ink)":"var(--line)"};background:${CFILTER==="reply"?"var(--ink)":"var(--surface)"};color:${CFILTER==="reply"?"var(--bg)":"var(--ink)"};font-size:13px;font-weight:600;white-space:nowrap">Needs reply${open?`<span style="background:var(--signal);color:#fff;border-radius:999px;min-width:20px;height:20px;display:inline-grid;place-items:center;padding:0 6px;font-size:12px;font-weight:700">${open}</span>`:""}</button></div><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
+    <div class="chips" style="margin-top:14px">` +
     ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
     h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px">
