@@ -241,6 +241,45 @@ async function unlockBox(text, password){
   return JSON.parse(new TextDecoder().decode(pt));
 }
 
+
+// ---------- key vault: keys encrypted with the Post HQ password, stored in the repo ----------
+const b64e = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function lockBox(obj, password){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:250000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt"]);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({salt:b64e(salt), iv:b64e(iv), iter:250000, data:b64e(ct)});
+}
+async function saveVault(quiet){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!PASSWORD || !token || !repo) return false;
+  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token")};
+  try {
+    const text = await lockBox(keys, PASSWORD);
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    let sha;
+    const cur = await gh("/contents/vault.enc");
+    if (cur.ok) sha = (await cur.json()).sha;
+    const r = await gh("/contents/vault.enc", {method:"PUT", body: JSON.stringify({message:"Update encrypted key vault", content:btoa(text), ...(sha?{sha}:{})})});
+    if (!r.ok) throw new Error("GitHub said " + r.status);
+    if (!quiet) toast("Keys locked in your vault. Any device: open Post HQ, enter your password, keys come back.");
+    return true;
+  } catch(e){ if (!quiet) toast("Vault save failed: " + e.message, true); return false; }
+}
+async function loadVault(){
+  if (!PASSWORD) return;
+  try {
+    const r = await fetch("vault.enc?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok) return;
+    const keys = await unlockBox(await r.text(), PASSWORD);
+    for (const [k,v] of Object.entries(keys)) if (v && !store.get(k)) store.set(k, v);
+    if (store.get("phq_tt_token") && !TT.user) loadTikTok();
+    render();
+  } catch(e){}
+}
+
 function repoInfo(){
   const saved = store.get("phq_repo");
   if (saved) return saved;
@@ -264,6 +303,7 @@ async function tryUnlock(pw, remember){
   try {
     await loadData();
     if (remember) store.set("phq_pw", pw);
+    loadVault();
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
   } catch(e){
     PASSWORD = null;
@@ -541,6 +581,10 @@ function viewSettings(){
     <div class="small" style="margin-top:8px">${tokInfo}</div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button>${tok ? `<button class="btn quiet" onclick="store.del('phq_token');render();toast('Key removed.')">Remove key</button>` : ""}</div>
   </div>
+  <h2>Key vault</h2><div class="panel">
+    <div class="small">Your keys, encrypted with your Post HQ password and stored in your GitHub repo as <b>vault.enc</b>. Nobody can read them without your password. On any new device or browser, just open Post HQ and enter your password — your keys come back by themselves.</div>
+    <div class="btns"><button class="btn" onclick="saveVault()">Save keys to vault</button></div>
+  </div>
   <h2>TikTok connection</h2><div class="panel">
     <div class="small">Paste the TikTok app client key and client secret from the TikTok developer portal (sandbox keys for the review demo). They stay on this device only and are never uploaded.</div>
     <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
@@ -557,7 +601,7 @@ function saveTok(){
   const r = $("#repoIn").value.trim(), t = $("#tokIn").value.replace(/\s+/g, "") || store.get("phq_token");
   if (r) store.set("phq_repo", r);
   const ok = t ? store.set("phq_token", t) : true;
-  render(); toast(ok ? "Key saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
+  render(); saveVault(true); toast(ok ? "Key saved on this device and locked in your vault." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
 }
 
 
@@ -573,7 +617,7 @@ function saveTikTokKeys(){
   const sec = $("#ttSecretIn").value.replace(/\s+/g,"") || store.get("phq_tt_secret");
   const okK = k ? store.set("phq_tt_key", k) : false;
   const okS = sec ? store.set("phq_tt_secret", sec) : false;
-  render();
+  render(); saveVault(true);
   toast(okK && okS ? "TikTok keys saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !(okK && okS));
 }
 function connectTikTok(){
