@@ -377,6 +377,15 @@ function stories(){
     if (!s.thumb && post.thumb) s.thumb = post.thumb;
     if ((post.published_at||"") > (s.at||"")) s.at = post.published_at;
   }
+  // TikTok stats come live from Login Kit, not the dashboard file — merge them in too.
+  for (const v of (typeof TT !== "undefined" ? TT.videos : [])){
+    const post = {title:v.title, views:v.view_count, likes:v.like_count, comments:v.comment_count, url:v.share_url, thumb:v.cover_image_url, published_at:v.create_time ? new Date(v.create_time*1000).toISOString() : ""};
+    const key = norm(post.title).slice(0,40), hay = norm(post.title);
+    let s2 = list.find(x => key && (x.key === key || hay.includes(x.key) || x.hay.includes(key)));
+    if (!s2){ s2 = {key, hay, title:post.title, thumb:post.thumb, at:post.published_at, per:{}}; list.push(s2); }
+    if (!s2.per.tiktok) s2.per.tiktok = post;
+    if (!s2.thumb && post.thumb) s2.thumb = post.thumb;
+  }
   for (const s of list){
     s.views = ORDER.reduce((n,p) => n + ((s.per[p]||{}).views || 0), 0);
     s.likes = ORDER.reduce((n,p) => n + ((s.per[p]||{}).likes || 0), 0);
