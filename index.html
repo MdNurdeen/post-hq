@@ -679,8 +679,8 @@ function viewWeek(){
     const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
     const open = WEEK_OPEN === v.id;
     h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()">
-      <div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div>
-      <div><div class="title">${esc(v.title)}<span class="idchip">${esc(v.id)}</span></div>
+      <div><div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div><div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
+      <div><div class="title">${esc(v.title)}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
         const es = effStatus(v,p); return `<span class="pill${es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${es === "posted" ? "posted ✓" : es === "scheduled" ? "scheduled" : es === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
