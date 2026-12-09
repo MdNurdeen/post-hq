@@ -309,10 +309,10 @@ function toLocalInput(iso){
 function fromLocalInput(val){
   if (!val) return null;
   const guess = new Date(val + ":00Z");
-  const shown = new Date(guess.toLocaleString("en-US",{timeZone:tz()}));
-  const utc = new Date(guess.toLocaleString("en-US",{timeZone:"UTC"}));
-  const real = new Date(guess.getTime() + (utc - shown));
-  const offMin = Math.round((new Date(real.toLocaleString("en-US",{timeZone:tz()})) - real) / 6e4);
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:tz(),year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).formatToParts(guess);
+  const g = t => parts.find(x => x.type === t).value;
+  const shownUTC = Date.UTC(+g("year"),+g("month")-1,+g("day"),g("hour")==="24"?0:+g("hour"),+g("minute"),+g("second"));
+  const offMin = Math.round((shownUTC - guess.getTime()) / 6e4);
   const sign = offMin < 0 ? "-" : "+", a = Math.abs(offMin);
   return `${val}:00${sign}${String(Math.floor(a/60)).padStart(2,"0")}:${String(a%60).padStart(2,"0")}`;
 }
