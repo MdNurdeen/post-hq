@@ -646,6 +646,9 @@ function platformChips(cur, fn){
 }
 function setP(p){ PFILTER = p; render(); }
 
+// Live truth: if Stories already shows this video on a platform, Week says posted.
+function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
+function effStatus(v, p){ if ((v.platforms[p]||{}).status === "posted") return "posted"; if (livePer(v)[p]) return "posted"; return (v.platforms[p]||{}).status || ""; }
 function viewWeek(){
   const vids = schedVideos().slice().sort((a,b) => schedEarliest(a).localeCompare(schedEarliest(b)));
   if (!vids.length){
@@ -655,22 +658,26 @@ function viewWeek(){
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
   let h = `<h1>This week</h1><div class="btns" style="margin:12px 0"><button class="btn" style="width:100%" onclick="requestSchedule()">Schedule</button></div><div class="sub">${vids.length} videos in Library. Tap Schedule to schedule what is not scheduled yet. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
-  let lastDay = "";
-  for (const v of vids){
+  const isPosted = v => ORDER.every(p => effStatus(v,p) === "posted");
+  const ordered = [...vids.filter(v => !isPosted(v)), ...vids.filter(isPosted)];
+  let lastDay = "", section = "";
+  for (const v of ordered){
+    const sec = isPosted(v) ? "Posted" : "Scheduled";
+    if (sec !== section){ section = sec; lastDay = ""; h += `<div class="day"><b>${sec}</b></div>`; }
     const first = schedEarliest(v), dk = first ? dayKey(first) : "";
     if (dk !== lastDay){
       const label = first ? fmtDay(first) : "No date";
       const sub = first ? new Date(first).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}) : "";
       h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
     }
-    const allPosted = ORDER.every(p => (v.platforms[p]||{}).status === "posted");
+    const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
     const open = WEEK_OPEN === v.id;
     h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()">
       <div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div>
       <div><div class="title">${esc(v.title)}<span class="idchip">${esc(v.id)}</span></div>
-      <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => (v.platforms[p]||{}).status === "scheduled") ? "Scheduled on all platforms" : ORDER.some(p => (v.platforms[p]||{}).status === "scheduled") ? "Partly scheduled" : "Not scheduled yet"}</div>
+      <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
-        return `<span class="pill${s.status === "posted" ? " posted" : s.status === "failed" ? " failed" : s.status === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${s.status === "posted" ? "posted ✓" : s.status === "scheduled" ? "scheduled" : s.status === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
+        const es = effStatus(v,p); return `<span class="pill${es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${es === "posted" ? "posted ✓" : es === "scheduled" ? "scheduled" : es === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
       <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></button>`;
     if (open) h += `<div class="wdetail">
       <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
