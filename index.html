@@ -122,19 +122,21 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px}
 .chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;white-space:nowrap}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.cm{padding:12px 0;border-top:1px solid var(--line)}
+.cm{padding:16px 0;border-top:1px solid var(--line);min-width:0}
 .cm:first-child{border-top:0;padding-top:2px}
-.cm .who2{display:flex;gap:8px;align-items:center;font-size:14px}
-.cm .who2 b{font-weight:600}
-.cm-row{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start}
-.cthumb{display:block;width:46px;height:62px;border-radius:8px;background:var(--line) center/cover no-repeat}
+.vid{display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:12px;min-width:0}
+.cthumb{flex:none;width:40px;height:54px;border-radius:7px;background:var(--line) center/cover no-repeat}
+.vtitle{display:flex;flex-direction:column;gap:2px;min-width:0;font-weight:600;line-height:1.25}
+.vtitle > span:first-child{overflow-wrap:anywhere}
+.msg{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--display);background:var(--line);color:var(--ink)}
+.msg.me .av{background:var(--ink);color:var(--bg)}
+.mbody{min-width:0;flex:1}
+.mbody p{margin:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.4}
+.meta2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--soft);margin-top:3px}
+.thread{margin:10px 0 0 40px;display:flex;flex-direction:column;gap:10px}
+.thread .av{width:24px;height:24px;font-size:11px}
 .needs{font-size:12px;font-weight:600;color:var(--signal);border:1px solid var(--signal);border-radius:999px;padding:1px 8px}
-.thread{margin:6px 0 6px;padding-left:12px;border-left:2px solid var(--line)}
-.reply{padding:4px 0}
-.reply .who2{font-size:13px}
-.reply p{margin:2px 0;font-size:15px}
-.reply.me b{color:var(--ok)}
-.cm p{margin:4px 0;white-space:pre-wrap;word-break:break-word}
 
 /* forms */
 .field{margin-top:12px}
@@ -469,10 +471,24 @@ function postThumb(c){
   const post = (((brand().platforms[c.platform]||{}).posts)||[]).find(x => x.id === c.post_id);
   return post && post.thumb ? post.thumb : "";
 }
+function bubble(author, text, at, mine, extra){
+  const name = mine ? brand().name : author;
+  const initial = (name||"?").replace(/^@/,"").charAt(0).toUpperCase();
+  return `<div class="msg${mine?" me":""}"><span class="av">${esc(initial)}</span><div class="mbody">
+    <p><b>${esc(name)}</b> ${esc(text)}</p>
+    <div class="meta2">${at ? ago(at) : ""}${extra||""}</div></div></div>`;
+}
 function commentRow(c){
   const th = postThumb(c);
-  return `<div class="cm cm-row"><a class="cthumb" href="${esc(c.url||"#")}" target="_blank" rel="noopener" aria-label="Open ${esc(c.post_title||"the post")}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></a><div><div class="who2">${pf(c.platform)}<b>${esc(c.author)}</b>${needsReply(c) ? `<span class="needs">Needs reply</span>` : c.replied ? `<span class="small">Replied</span>` : ""}<span class="small">${c.at ? ago(c.at) : ""}</span></div>
-    <p>${esc(c.text)}</p>${(c.thread||[]).length ? `<div class="thread">${c.thread.map(r => `<div class="reply${r.mine?" me":""}"><div class="who2"><b>${r.mine ? esc(brand().name) : esc(r.author)}</b><span class="small">${r.at ? ago(r.at) : ""}</span></div><p>${esc(r.text)}</p></div>`).join("")}</div>` : ""}<div class="small">on <a href="${esc(c.url||"#")}" target="_blank" rel="noopener">${esc(c.post_title||"a post")}</a>${c.likes ? `, ${c.likes} likes` : ""}</div></div></div>`;
+  const status = needsReply(c) ? `<span class="needs">Needs reply</span>` : c.replied ? `<span>Replied</span>` : "";
+  return `<div class="cm">
+    <a class="vid" href="${esc(c.url||"#")}" target="_blank" rel="noopener">
+      <span class="cthumb" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></span>
+      <span class="vtitle"><span>${esc(c.post_title||"A post")}</span>${pf(c.platform)}</span>
+    </a>
+    ${bubble(c.author, c.text, c.at, false, `${c.likes ? `<span>${c.likes} likes</span>` : ""}${status}`)}
+    ${(c.thread||[]).length ? `<div class="thread">${c.thread.map(r => bubble(r.author, r.text, r.at, r.mine)).join("")}</div>` : ""}
+  </div>`;
 }
 function viewComments(){
   const every = allComments().filter(c => !c.mine);
