@@ -655,7 +655,7 @@ function viewWeek(){
   }
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
-  let h = `<h1>This week</h1><button class="primary" style="width:100%;padding:14px;font-size:17px;margin:10px 0" onclick="requestSchedule()">Schedule</button><div class="sub">${vids.length - nPosted} scheduled, ${nPosted} posted. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
+  let h = `<h1>This week</h1><button style="display:block;width:100%;padding:16px;font-size:18px;font-weight:700;margin:12px 0;background:#1d4ed8;color:#fff;border:none;border-radius:14px;box-shadow:0 4px 14px rgba(29,78,216,.35);cursor:pointer" onclick="requestSchedule()">Schedule</button><div class="sub">${vids.length - nPosted} scheduled, ${nPosted} posted. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
   let lastDay = "";
   for (const v of vids){
     const first = schedEarliest(v), dk = first ? dayKey(first) : "";
