@@ -127,7 +127,8 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,var(--bg));color:var(--soft)}
 .pill.on{background:#E3F3E8;color:#1E6B3A}
-.wdetail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin:-4px 0 12px}
+.wdetail{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:2px 14px 14px;margin:-11px 0 12px}
+.wcard.open{border-radius:18px 18px 0 0;margin-bottom:10px}
 .wdetail label{font-size:12px;font-weight:700;color:var(--soft);display:block;margin:12px 0 5px}
 .wdetail textarea,.wdetail input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:inherit;font:inherit;font-size:14px}
 
@@ -145,10 +146,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .platrow input{flex:1 1 180px;min-width:0;max-width:100%}
 .platrow .small{flex:0 0 auto}
 .wdetail{max-width:100%;box-sizing:border-box;overflow:hidden}
-.wdetail textarea,.wdetail input{max-width:100%}
+.wdetail textarea,.wdetail input{max-width:100%;min-width:0}
+.wdetail .small{overflow-wrap:anywhere}
 @media (max-width:480px){
-  .platrow{display:grid;grid-template-columns:auto 1fr;align-items:center}
-  .platrow input{grid-column:1/-1;width:100%}
+  .platrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .platrow input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;font-size:13px;padding:9px 8px;-webkit-appearance:none;appearance:none}
   .wdetail{padding:12px}
 }
 .savestat{font-size:13px;margin-top:10px;min-height:18px}
@@ -677,8 +679,8 @@ function viewWeek(){
       h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
     }
     const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
-    const open = WEEK_OPEN === v.id;
-    h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()">
+    const open = WEEK_OPEN === v.id && !allPosted;
+    h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${open ? " open" : ""}" ${allPosted ? "" : `onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()"`}>
       <div><div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div><div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
       <div><div class="title">${esc(v.title)}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
