@@ -213,7 +213,7 @@ const store = {
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-let SHOW_OLD = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "reply", PFILTER = "all";
+let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "reply", PFILTER = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -563,8 +563,13 @@ function viewComments(){
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
     ["reply","all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
+  if (CFILTER === "tiktok"){
+    h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px"><div class="small">${esc(v.title||"TikTok video")}</div><div style="margin-top:6px"><b>${fmtN(v.comment_count)}</b> comments · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div></div>`).join("")
+      : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
+    h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so this shows comment counts per video. Tap a video in the TikTok app to read and reply.</p>`;
+    return h;
+  }
   h += cs.length ? cs.map(commentRow).join("") : `<div class="panel"><div class="empty">${CFILTER==="reply" ? "Nothing waiting. You've answered everyone." : "No comments yet."}</div></div>`;
-  h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so TikTok comments show only as counts under Stories.</p>`;
   return h;
 }
 
@@ -574,17 +579,18 @@ function viewSettings(){
   return `<h1>Settings</h1>
   <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
     return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? esc(TT.user.display_name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
-  ${tok ? `` : `<h2>Refresh button</h2><div class="panel">
+  ${tok && !SHOW_KEYS ? `` : `<h2>Refresh button</h2><div class="panel">
     <div class="small">Paste your GitHub key once. It locks behind your Post HQ password, so you never paste it again on any device.</div>
     <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="text" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button></div>
   </div>`}
-  ${TT.user ? `` : `<h2>TikTok connection</h2><div class="panel">
+  ${TT.user && !SHOW_KEYS ? `` : `<h2>TikTok connection</h2><div class="panel">
     <div class="small">Paste the TikTok client key and client secret once, then tap Connect. They lock behind your Post HQ password, so you never paste them again on any device.</div>
     <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
     <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
     <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
   </div>`}
+  <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render()">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
   <h2>On this phone</h2><div class="panel">
     <div class="small">To open Post HQ like an app: in Safari tap Share, then Add to Home Screen.</div>
     <div class="btns"><button class="btn quiet" onclick="store.del('phq_pw');location.reload()">Lock Post HQ</button></div>
