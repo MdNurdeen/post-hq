@@ -595,7 +595,7 @@ function viewComments(){
         <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
         <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}</span>${pf("tiktok")}</span>
       </a>
-      <div><b>${fmtN(v.comment_count)}</b> comments · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div>
+      <div><b>${fmtN(v.comment_count)}</b> ${v.comment_count===1?"comment":"comments"} · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div>
     </div>`).join("")
       : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
     return h;
