@@ -446,14 +446,23 @@ function viewToday(){
     h += `<div class="panel" style="margin-top:14px">Nothing is scheduled yet. Run the weekly scheduler on your Mac and the week shows up here.</div>`;
   }
 
+  if (TT.user){
+    const ttToday = TT.videos.filter(v => v.create_time && dayKey(new Date(v.create_time*1000).toISOString()) === tk);
+    h += `<h2>On TikTok today</h2><div class="panel">` + (ttToday.length
+      ? ttToday.map(v => `<div class="wk"><div class="title">${esc(commonTitle(v.title)||"TikTok video")}</div><div class="row">${pf("tiktok")}<span class="small">${fmtN(v.view_count)} views, ${fmtN(v.like_count)} likes, ${fmtN(v.comment_count)} comments</span></div></div>`).join("")
+      : `<div class="empty">No TikTok video posted today yet. ${TT.videos.length ? `Latest: ${esc(commonTitle(TT.videos[0].title)||"TikTok video")}, ${fmtN(TT.videos[0].view_count)} views.` : ""}</div>`) + `</div>`;
+  }
+
   // audience + last 7 days
   const weekAgo = new Date(Date.now() - 7*864e5).toISOString();
-  const recent = ORDER.map(p => ({p, v: ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
+  const recent = ORDER.map(p => ({p, v: p === "tiktok"
+    ? TT.videos.filter(x => x.create_time && new Date(x.create_time*1000).toISOString() >= weekAgo).reduce((n,x) => n + (x.view_count||0), 0)
+    : ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
   h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
       return `<div class="t-${p}">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div>`;
   const total7 = recent.reduce((n,x) => n + x.v, 0);
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
-      ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
+      ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok || (x.p === "tiktok" && TT.user)).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
 
   const waiting = allComments().filter(needsReply);
   const cs = (waiting.length ? waiting : allComments().filter(c => !c.mine)).slice(0,3);
