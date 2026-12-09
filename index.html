@@ -544,7 +544,7 @@ function viewToday(){
   const b = brand(), all = slots(), now = new Date().toISOString(), tk = todayKey();
   const today = all.filter(s => dayKey(s.time) === tk);
   const problems = all.filter(isProblem);
-  const nextOne = all.find(s => s.time > now);
+  const nextOne = all.find(s => Date.parse(s.time) > Date.parse(now));
   let h = "";
 
   if (problems.length){
@@ -563,11 +563,11 @@ function viewToday(){
       if (g) g.slots.push(s); else groups.push({title:s.title, time:s.time, slots:[s]});
     }
     for (const g of groups){
-      if (!nowDrawn && g.time > now){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
-      let cls = g.time <= now ? "past" : "";
+      if (!nowDrawn && Date.parse(g.time) > Date.parse(now)){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
+      let cls = Date.parse(g.time) <= Date.parse(now) ? "past" : "";
       if (g.slots.every(s => s.status === "posted")) cls += " posted";
       if (g.slots.some(isProblem)) cls += " problem";
-      if (g.time > now && !nextMarked){ cls += " next"; nextMarked = true; }
+      if (Date.parse(g.time) > Date.parse(now) && !nextMarked){ cls += " next"; nextMarked = true; }
       h += groupRow(g, cls);
     }
     if (!nowDrawn) h += `<div class="now"><span>Now</span></div>`;
@@ -576,7 +576,7 @@ function viewToday(){
     h += `<div class="sub">Nothing goes out today.</div>`;
   }
   if (nextOne && dayKey(nextOne.time) !== tk){
-    const same = all.filter(s => s.title === nextOne.title && s.time > now);
+    const same = all.filter(s => s.title === nextOne.title && Date.parse(s.time) > Date.parse(now));
     h += `<h2>Up next</h2><div class="panel"><div class="small">${fmtDay(nextOne.time)}, ${fmtTime(nextOne.time)}</div><div style="font-weight:600;margin-top:2px">${esc(nextOne.title)}</div><div class="legend" style="margin-top:6px">${same.map(s => pf(s.platform)).join("")}</div></div>`;
   } else if (!nextOne && !today.length){
     h += `<div class="panel" style="margin-top:14px">Nothing is scheduled yet. Run the weekly scheduler on your Mac and the week shows up here.</div>`;
