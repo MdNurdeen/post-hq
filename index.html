@@ -263,10 +263,10 @@ async function saveVault(quiet){
     const cur = await gh("/contents/vault.enc");
     if (cur.ok) sha = (await cur.json()).sha;
     const r = await gh("/contents/vault.enc", {method:"PUT", body: JSON.stringify({message:"Update encrypted key vault", content:btoa(text), ...(sha?{sha}:{})})});
-    if (!r.ok) throw new Error("GitHub said " + r.status);
+    if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write permission for the post-hq repo." : "GitHub said " + r.status);
     if (!quiet) toast("Keys locked in your vault. Any device: open Post HQ, enter your password, keys come back.");
     return true;
-  } catch(e){ if (!quiet) toast("Vault save failed: " + e.message, true); return false; }
+  } catch(e){ toast("Keys could not lock behind your password: " + e.message, true); return false; }
 }
 async function loadVault(){
   if (!PASSWORD) return;
