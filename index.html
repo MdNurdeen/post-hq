@@ -592,8 +592,10 @@ function viewComments(){
   const every = allComments().filter(c => !c.mine);
   const open = every.filter(needsReply).length;
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
-  let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
-    ["reply","all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
+  let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
+    <div class="chips" style="margin-top:14px;margin-bottom:8px"><button class="chip" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')">Needs reply${open?` (${open})`:""}</button></div>
+    <div class="chips">` +
+    ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
     h += TT.videos.length ? TT.videos.map(v => `<div class="cm">
       <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener">
