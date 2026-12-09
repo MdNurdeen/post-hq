@@ -255,7 +255,7 @@ async function lockBox(obj, password){
 async function saveVault(quiet){
   const token = store.get("phq_token"), repo = repoInfo();
   if (!PASSWORD || !token || !repo) return false;
-  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token")};
+  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_ignored:store.get("phq_ignored")};
   try {
     const text = await lockBox(keys, PASSWORD);
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
@@ -274,7 +274,8 @@ async function loadVault(){
     const r = await fetch("vault.enc?t=" + Date.now(), {cache:"no-store"});
     if (!r.ok){ if (store.get("phq_token")) saveVault(true); return; }
     const keys = await unlockBox(await r.text(), PASSWORD);
-    for (const [k,v] of Object.entries(keys)) if (v) store.set(k, v);
+    for (const [k,v] of Object.entries(keys)) if (v && k !== "phq_ignored") store.set(k, v);
+    if (keys.phq_ignored){ try { const merged = [...new Set([...JSON.parse(store.get("phq_ignored")||"[]"), ...JSON.parse(keys.phq_ignored)])]; store.set("phq_ignored", JSON.stringify(merged.slice(-1000))); } catch(e){} }
     if (store.get("phq_tt_token") && !TT.user) loadTikTok();
     render();
   } catch(e){}
@@ -503,8 +504,7 @@ function viewPlatformPosts(p){
   let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? (TT.user ? `${esc(TT.user.display_name||"TikTok")}, ${fmtN(TT.user.follower_count)} followers` : "Connect TikTok to see followers and video stats here.") : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
   if (p === "tiktok" && !d.ok) return h + tiktokPanel();
   if (!d.ok) return h;
-  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(d.account?.followers)}</span><span class="small">followers, ${fmtN(tl)} total likes, ${posts.length} ${p==="youtube"?"videos":"posts"}</span></div>`;
-  h += `<div class="panel" style="margin-top:12px"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
       <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
       <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a>
@@ -515,14 +515,17 @@ function viewPlatformPosts(p){
   return h;
 }
 
-const cKey = c => c.id || `${c.platform}|${c.author}|${c.at}`;
+const cKey = c => `${c.platform}|${c.author}|${(c.text||"").slice(0,80)}`;
+const cKeys = c => [cKey(c), c.id, `${c.platform}|${c.author}|${c.at}`].filter(Boolean);
 const ignored = () => { try { return JSON.parse(store.get("phq_ignored") || "[]") } catch(e){ return [] } };
-const isIgnored = c => ignored().includes(cKey(c));
+const isIgnored = c => cKeys(c).some(k => ignored().includes(k));
 function toggleIgnore(k){
-  const list = ignored(), i = list.indexOf(k);
-  if (i >= 0) list.splice(i, 1); else list.push(k);
-  store.set("phq_ignored", JSON.stringify(list.slice(-500)));
-  render(); toast(i >= 0 ? "Back in Needs reply." : "Ignored. It won't show in Needs reply.");
+  let list = ignored();
+  const on = list.includes(k);
+  list = on ? list.filter(x => x !== k) : [...list, k];
+  store.set("phq_ignored", JSON.stringify(list.slice(-1000)));
+  saveVault(true);
+  render(); toast(on ? "Back in Needs reply." : "Ignored for good. It won't show in Needs reply again.");
 }
 // Needs reply = nobody from the channel has answered in the thread yet, and you haven't chosen to ignore it.
 const needsReply = c => !c.mine && !c.replied && !(c.thread||[]).some(r => r.mine) && !isIgnored(c);
@@ -686,8 +689,7 @@ function tiktokPanel(){
     </div>`;
   }
   const tv = TT.videos.reduce((n,x)=>n+(x.view_count||0),0), tl = TT.videos.reduce((n,x)=>n+(x.like_count||0),0), tc = TT.videos.reduce((n,x)=>n+(x.comment_count||0),0);
-  let h = `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(TT.user.follower_count)}</span><span class="small">followers, ${fmtN(TT.user.likes_count)} total likes, ${fmtN(TT.user.video_count)} videos</span></div>`;
-  h += `<div class="panel" style="margin-top:12px"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  let h = `<div class="panel"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (TT.videos.length ? TT.videos.map(x => `<div class="story">
       <div class="thumb" ${x.cover_image_url ? `style="background-image:url('${esc(x.cover_image_url)}')"` : ""}></div>
       <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title||"TikTok video")}</a>
