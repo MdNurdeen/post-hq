@@ -153,11 +153,11 @@ input[type=text],input[type=password]{width:100%;font:16px var(--body);padding:1
 .sample{font-size:13px;background:var(--surface);border:1px dashed var(--faint);border-radius:12px;padding:8px 12px;margin-bottom:14px;color:var(--soft)}
 
 /* nav */
-nav{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:532px;margin:0 auto;background:color-mix(in srgb,var(--surface) 86%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:26px;box-shadow:0 12px 34px rgba(16,21,42,.16),0 2px 8px rgba(16,21,42,.08);display:flex;justify-content:center;gap:2px;padding:7px;z-index:10}
-nav button{-webkit-user-select:none;user-select:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border-radius:19px;font-size:11.5px;font-weight:600;color:var(--faint);transition:background .25s,color .25s,transform .15s}
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(16,21,42,.07);display:flex;justify-content:center;gap:2px;padding:7px 10px calc(env(safe-area-inset-bottom) + 7px);z-index:10}
+nav button{max-width:110px;-webkit-user-select:none;user-select:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border-radius:19px;font-size:11.5px;font-weight:600;color:var(--faint);transition:background .25s,color .25s,transform .15s}
 nav button:active{transform:scale(.94)}
 nav button svg{width:22px;height:22px;transition:transform .25s}
-nav button[aria-current="page"]{color:var(--bg);background:var(--ink);box-shadow:0 6px 16px rgba(16,21,42,.28)}
+nav button[aria-current="page"]{color:var(--ink);background:color-mix(in srgb,var(--signal) 12%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--signal) 22%,transparent)}
 nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 @media (prefers-reduced-motion: reduce){nav button,nav button svg{transition:none}}
 
