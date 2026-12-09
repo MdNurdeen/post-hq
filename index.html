@@ -82,15 +82,15 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .now::after{content:"";position:absolute;left:-19px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--signal)}
 
 /* blocks */
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 1px 2px rgba(24,32,58,.04),0 8px 24px -12px rgba(24,32,58,.12)}
 .attention{background:var(--surface);border:2px solid var(--signal);border-radius:18px;padding:14px 16px;margin-bottom:16px}
 .attention b{color:var(--signal)}
 .attention p{margin:6px 0 0;font-size:14px}
 .empty{color:var(--soft);padding:6px 0}
-.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
-.trio > div{padding:2px 12px}
-.trio > div + div{border-left:1px solid var(--line)}
-.trio > div:first-child{padding-left:0}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trio > div{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface))}
+
+.trio .t-youtube{--pc:var(--yt)} .trio .t-instagram{--pc:var(--ig)} .trio .t-tiktok{--pc:var(--tt)}
 .trio .num{font-size:26px;display:block;margin-top:4px}
 .trio .off{color:var(--faint);font-size:13px;margin-top:8px;display:block}
 .share{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 8px;background:var(--line)}
@@ -98,9 +98,9 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .legend{display:flex;gap:14px;flex-wrap:wrap}
 
 /* stories */
-.story{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.story{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
 .story:first-child{border-top:0;padding-top:4px}
-.thumb{width:64px;height:86px;border-radius:10px;background:var(--line) center/cover no-repeat}
+.thumb{width:76px;height:102px;border-radius:14px;background:var(--line) center/cover no-repeat}
 .story .title{font-weight:600;line-height:1.3}
 .story .total{display:flex;align-items:baseline;gap:6px;margin-top:6px}
 .story .total .num{font-size:22px}
@@ -119,18 +119,20 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .wk .row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
 
 /* comments */
-.chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px}
-.chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px;font-weight:500;white-space:nowrap}
-.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.cm{padding:16px 0;border-top:1px solid var(--line);min-width:0}
-.cm:first-child{border-top:0;padding-top:2px}
+.chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:1 0 auto;padding:8px 12px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:14px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
+.cm{padding:16px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-bottom:12px}
+.panel .cm{border:0;border-radius:0;margin:0;padding:14px 0;background:none;border-top:1px solid var(--line)}
+.panel .cm:first-child{border-top:0;padding-top:0}
 .vid{display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:12px;min-width:0}
 .cthumb{flex:none;width:40px;height:54px;border-radius:7px;background:var(--line) center/cover no-repeat}
 .vtitle{display:flex;flex-direction:column;gap:2px;min-width:0;font-weight:600;line-height:1.25}
 .vtitle > span:first-child{overflow-wrap:anywhere}
 .msg{display:flex;gap:10px;align-items:flex-start;min-width:0}
 .av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--display);background:var(--line);color:var(--ink)}
-.msg.me .av{background:var(--ink);color:var(--bg)}
+.msg.me .av{background:var(--ink)!important;color:var(--bg)!important}
 .mbody{min-width:0;flex:1}
 .mbody p{margin:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.4}
 .meta2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--soft);margin-top:3px}
@@ -154,6 +156,9 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:
 nav button{-webkit-user-select:none;user-select:none;flex:1;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:12px;font-weight:600;color:var(--faint)}
 nav button svg{width:22px;height:22px}
 nav button[aria-current="page"]{color:var(--ink)}
+nav button svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .2s}
+nav button[aria-current="page"] svg{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+@media (prefers-reduced-motion: reduce){nav button svg{transition:none}}
 
 /* lock */
 #lock{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:0 auto}
@@ -206,7 +211,7 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v) } catch(e){} },
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
-let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all";
+let SHOW_OLD = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "reply", PFILTER = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -392,8 +397,8 @@ function viewToday(){
   // audience + last 7 days
   const weekAgo = new Date(Date.now() - 7*864e5).toISOString();
   const recent = ORDER.map(p => ({p, v: ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
-  h += `<h2>Followers</h2><div class="panel"><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
-      return `<div>${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : `<span class="off">${p === "tiktok" ? "Waiting on TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div></div>`;
+  h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
+      return `<div class="t-${p}">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : `<span class="off">${p === "tiktok" ? "Waiting on TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div>`;
   const total7 = recent.reduce((n,x) => n + x.v, 0);
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
       ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
@@ -416,7 +421,11 @@ function viewWeek(){
   const days = new Map();
   for (const s of all){ const k = dayKey(s.time); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   let h = `<h1>This week</h1><div class="sub">${all.filter(s=>s.status==="posted").length} posted, ${all.filter(s=>s.status==="upcoming").length} scheduled${all.some(isProblem) ? `, ${all.filter(isProblem).length} need you` : ""}</div>` + platformChips(PFILTER, "setP");
+  const yest = dayKey(new Date(Date.now()-864e5).toISOString());
+  const older = [...days.keys()].filter(k => k < yest);
+  if (older.length && !SHOW_OLD) h += `<div class="btns" style="margin:4px 0 0"><button class="btn quiet" onclick="SHOW_OLD=true;render()">Show ${older.length} earlier ${older.length===1?"day":"days"}</button></div>`;
   for (const [k, ss] of days){
+    if (k < yest && !SHOW_OLD) continue;
     const label = fmtDay(ss[0].time);
     const sub = label === "Today" || label === "Tomorrow" || label === "Yesterday" ? new Date(ss[0].time).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}) : "";
     const byTitle = new Map();
@@ -474,7 +483,8 @@ function postThumb(c){
 function bubble(author, text, at, mine, extra){
   const name = mine ? brand().name : author;
   const initial = (name||"?").replace(/^@/,"").charAt(0).toUpperCase();
-  return `<div class="msg${mine?" me":""}"><span class="av">${esc(initial)}</span><div class="mbody">
+  const hue = [...(name||"")].reduce((h,ch) => (h*31 + ch.charCodeAt(0)) % 360, 7);
+  return `<div class="msg${mine?" me":""}"><span class="av" style="background:hsl(${hue} 55% 88%);color:hsl(${hue} 45% 28%)">${esc(initial)}</span><div class="mbody">
     <p><b>${esc(name)}</b> ${esc(text)}</p>
     <div class="meta2">${at ? ago(at) : ""}${extra||""}</div></div></div>`;
 }
@@ -496,7 +506,7 @@ function viewComments(){
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
     ["reply","all","youtube","instagram"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
-  h += `<div class="panel">${cs.length ? cs.map(commentRow).join("") : `<div class="empty">No comments yet.</div>`}</div>`;
+  h += cs.length ? cs.map(commentRow).join("") : `<div class="panel"><div class="empty">${CFILTER==="reply" ? "Nothing waiting. You've answered everyone." : "No comments yet."}</div></div>`;
   h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so TikTok comments show only as counts under Stories.</p>`;
   return h;
 }
