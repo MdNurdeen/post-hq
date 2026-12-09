@@ -518,6 +518,20 @@ function slotRow(s, cls){
     <div class="row">${link}<span class="state s-${s.status}">${esc(stateText(s))}</span></div></div>`;
 }
 
+function groupRow(g, cls){
+  const [hm, ap] = fmtTime(g.time).split(" ");
+  const pills = ORDER.filter(p => g.slots.some(s => s.platform === p)).map(p => {
+    const s = g.slots.find(s => s.platform === p);
+    return s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${pf(p)}</a>` : pf(p);
+  }).join("");
+  const nPosted = g.slots.filter(s => s.status === "posted").length;
+  const state = nPosted === g.slots.length ? "Posted" : (nPosted ? nPosted + " of " + g.slots.length + " posted" : "Scheduled");
+  const stCls = nPosted === g.slots.length ? "s-posted" : "s-scheduled";
+  return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
+    <div class="title">${esc(g.title)}</div>
+    <div class="row">${pills}<span class="state ${stCls}">${state}</span></div></div>`;
+}
+
 function viewToday(){
   const b = brand(), all = slots(), now = new Date().toISOString(), tk = todayKey();
   const today = all.filter(s => dayKey(s.time) === tk);
@@ -535,13 +549,18 @@ function viewToday(){
     const posted = today.filter(s => s.status === "posted").length;
     h += `<div class="sub">${posted} of ${today.length} posts out today</div><div class="rundown">`;
     let nowDrawn = false, nextMarked = false;
+    const groups = [];
     for (const s of today){
-      if (!nowDrawn && s.time > now){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
-      let cls = s.time <= now ? "past" : "";
-      if (s.status === "posted") cls += " posted";
-      if (isProblem(s)) cls += " problem";
-      if (s.time > now && !nextMarked){ cls += " next"; nextMarked = true; }
-      h += slotRow(s, cls);
+      const g = groups.find(g => g.title === s.title && g.time === s.time);
+      if (g) g.slots.push(s); else groups.push({title:s.title, time:s.time, slots:[s]});
+    }
+    for (const g of groups){
+      if (!nowDrawn && g.time > now){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
+      let cls = g.time <= now ? "past" : "";
+      if (g.slots.every(s => s.status === "posted")) cls += " posted";
+      if (g.slots.some(isProblem)) cls += " problem";
+      if (g.time > now && !nextMarked){ cls += " next"; nextMarked = true; }
+      h += groupRow(g, cls);
     }
     if (!nowDrawn) h += `<div class="now"><span>Now</span></div>`;
     h += `</div>`;
