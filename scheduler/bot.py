@@ -78,6 +78,43 @@ class Bot:
             pass
         return path
 
+    # ---------- clearing things that cover the page ----------
+    DISMISS = ("Got it", "Not now", "OK", "Skip", "Dismiss", "Maybe later", "No thanks", "Allow")
+    escape_ok = True          # sites set this False where Escape would close the work (YouTube's upload box)
+
+    def unblock(self):
+        p = self.page
+        try:
+            for dlg in p.locator('[role="dialog"], [role="alertdialog"], [role="tooltip"]').filter(visible=True).all():
+                for name in self.DISMISS:
+                    b = dlg.get_by_role("button", name=name, exact=True).filter(visible=True)
+                    if b.count():
+                        b.first.click(timeout=2000)
+                        self.pause(0.3, 0.6)
+                        break
+        except Exception:
+            pass
+        try:
+            for name in self.DISMISS:
+                b = p.get_by_role("button", name=name, exact=True).filter(visible=True)
+                if b.count():
+                    b.first.click(timeout=2000)
+                    self.pause(0.3, 0.6)
+        except Exception:
+            pass
+        if self.escape_ok:
+            try:
+                p.keyboard.press("Escape")
+                self.pause(0.2, 0.4)
+            except Exception:
+                pass
+        if self.escape_ok:
+            try:
+                p.mouse.click(5, 5)    # click an empty corner: closes open calendars and menus
+            except Exception:
+                pass
+        self.pause(0.4, 0.8)
+
     # ---------- steps ----------
     def step(self, desc, fn, optional=False, hint=""):
         """Run one step. If it fails: optional -> skip; otherwise ask the person, or fail the post."""
@@ -91,6 +128,21 @@ class Bot:
             if optional:
                 self.log(f"    (skipped optional step: {desc})")
                 return False
+            # Most stalls are something sitting on top of the page (a tip pop-up, a calendar
+            # left open). Clear those and try twice more on our own before asking you.
+            if not desc.startswith("Click"):
+                for attempt in range(2):
+                    self.unblock()
+                    try:
+                        fn()
+                        self.log(f"    ok after clearing the page: {desc}")
+                        self.pause(0.3, 0.9)
+                        return True
+                    except SkipPost:
+                        raise
+                    except Exception as e2:
+                        e = e2
+            self.dump_html(f"{self.label}-stuck")
             shot = self.shot("stuck")
             if not self.ask_for_help:
                 raise StepFailed(f"{desc}: {str(e).splitlines()[0][:120]}")

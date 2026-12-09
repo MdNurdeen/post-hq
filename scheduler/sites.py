@@ -22,6 +22,7 @@ def _wait_text(page, pattern, timeout):
 def youtube(bot: Bot, post, when: datetime, channel_id: str):
     p = bot.page
     bot.label = "youtube"
+    bot.escape_ok = False     # Escape could close the upload box
     p.goto(f"https://studio.youtube.com/channel/{channel_id}", wait_until="domcontentloaded")
     bot.pause(2, 3)
     # Safety: only ever upload to the right channel.
@@ -123,6 +124,7 @@ def youtube(bot: Bot, post, when: datetime, channel_id: str):
 def instagram(bot: Bot, post, when: datetime, meta):
     p = bot.page
     bot.label = "instagram"
+    bot.escape_ok = True
     url = (f"https://business.facebook.com/latest/reels_composer?asset_id={meta['page_id']}"
            f"&business_id={meta['business_id']}")
     p.goto(url, wait_until="domcontentloaded")
@@ -265,6 +267,7 @@ def instagram(bot: Bot, post, when: datetime, meta):
 def tiktok(bot: Bot, post, when: datetime):
     p = bot.page
     bot.label = "tiktok"
+    bot.escape_ok = True
     p.goto("https://www.tiktok.com/tiktokstudio/upload?from=webapp", wait_until="domcontentloaded")
     bot.pause(3, 4)
 
