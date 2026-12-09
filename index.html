@@ -468,12 +468,14 @@ async function refresh(){
 const brand = () => DATA.brands[BRAND] || DATA.brands[0];
 function slots(){
   const out = [];
-  for (const item of brand().schedule || [])
-    for (const p of ORDER){ const s = item.platforms[p]; if (s && s.time) out.push({...s, platform:p, title:item.title}); }
-  if (!out.length) for (const v of schedVideos())
+  // The master schedule is the boss: Week edits must show on Today too.
+  // The dashboard file's schedule is only a fallback before schedule.json loads.
+  for (const v of schedVideos())
     for (const p of ORDER){ const s = v.platforms[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
       status: s.status === "posted" ? "posted" : s.status === "failed" ? "failed" : "upcoming"}); }
-  return out.sort((a,b) => a.time.localeCompare(b.time));
+  if (!out.length) for (const item of brand().schedule || [])
+    for (const p of ORDER){ const s = item.platforms[p]; if (s && s.time) out.push({...s, platform:p, title:item.title}); }
+  return out.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
 }
 const isProblem = s => s.status === "failed" || s.status === "missing";
 function stateText(s){
@@ -553,15 +555,34 @@ function viewToday(){
   }
 
   h += `<h1>${esc(longDate(now))}</h1>`;
-  if (today.length){
-    const posted = today.filter(s => s.status === "posted").length;
-    h += `<div class="sub">${posted} of ${today.length} posts out today</div><div class="rundown">`;
-    let nowDrawn = false, nextMarked = false;
-    const groups = [];
-    for (const s of today){
-      const g = groups.find(g => g.title === s.title && g.time === s.time);
-      if (g) g.slots.push(s); else groups.push({title:s.title, time:s.time, slots:[s]});
+  // Videos already posted today belong above the Now line, even when they
+  // were posted outside the master schedule (e.g. this morning's video).
+  const groups = [];
+  for (const s of today){
+    const g = groups.find(g => g.title === s.title && g.time === s.time);
+    if (g) g.slots.push(s); else groups.push({title:s.title, time:s.time, id:s.id||"", slots:[s]});
+  }
+  for (const story of stories()){
+    const live = ORDER.filter(p => story.per[p] && story.per[p].published_at && dayKey(story.per[p].published_at) === tk);
+    if (!live.length) continue;
+    const sid = schedIdFor(story.title);
+    const title = firstLine(story.title);
+    let g = groups.find(g => (sid && g.id === sid) || norm(g.title) === norm(title) ||
+      (norm(g.title) && norm(title).includes(norm(g.title))) || (norm(title) && norm(g.title).includes(norm(title))));
+    if (!g){ g = {title, time:live.map(p => story.per[p].published_at).sort()[0], id:sid, slots:[]}; groups.push(g); }
+    for (const p of live){
+      const post = story.per[p];
+      const slot = g.slots.find(s => s.platform === p);
+      if (slot){ slot.status = "posted"; if (!slot.url) slot.url = post.url || ""; }
+      else g.slots.push({platform:p, status:"posted", url:post.url||"", time:post.published_at, title});
     }
+  }
+  groups.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
+  if (groups.length){
+    const allSlots = groups.flatMap(g => g.slots);
+    const posted = allSlots.filter(s => s.status === "posted").length;
+    h += `<div class="sub">${posted} of ${allSlots.length} posts out today</div><div class="rundown">`;
+    let nowDrawn = false, nextMarked = false;
     for (const g of groups){
       if (!nowDrawn && Date.parse(g.time) > Date.parse(now)){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
       let cls = Date.parse(g.time) <= Date.parse(now) ? "past" : "";
