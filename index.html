@@ -194,7 +194,7 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v) } catch(e){} },
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
-let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all";
+let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -391,12 +391,18 @@ function viewToday(){
   return h;
 }
 
+function platformChips(cur, fn){
+  return `<div class="chips" style="margin-top:14px">` + ["all", ...ORDER].map(p =>
+    `<button class="chip" aria-pressed="${cur===p}" onclick="${fn}('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
+}
+function setP(p){ PFILTER = p; render(); }
+
 function viewWeek(){
-  const all = slots();
+  const all = slots().filter(s => PFILTER === "all" || s.platform === PFILTER);
   if (!all.length) return `<h1>This week</h1><div class="panel" style="margin-top:14px">Nothing is scheduled yet. After the Mac's weekly run, every video and its times show up here.</div>`;
   const days = new Map();
   for (const s of all){ const k = dayKey(s.time); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
-  let h = `<h1>This week</h1><div class="sub">${all.filter(s=>s.status==="posted").length} posted, ${all.filter(s=>s.status==="upcoming").length} scheduled${all.some(isProblem) ? `, ${all.filter(isProblem).length} need you` : ""}</div>`;
+  let h = `<h1>This week</h1><div class="sub">${all.filter(s=>s.status==="posted").length} posted, ${all.filter(s=>s.status==="upcoming").length} scheduled${all.some(isProblem) ? `, ${all.filter(isProblem).length} need you` : ""}</div>` + platformChips(PFILTER, "setP");
   for (const [k, ss] of days){
     const label = fmtDay(ss[0].time);
     const sub = label === "Today" || label === "Tomorrow" || label === "Yesterday" ? new Date(ss[0].time).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}) : "";
@@ -411,8 +417,9 @@ function viewWeek(){
 }
 
 function viewStories(){
+  if (PFILTER !== "all") return viewPlatformPosts(PFILTER);
   const list = stories();
-  let h = `<h1>Stories</h1><div class="sub">Each story's views on every platform, added up.</div><div class="panel" style="margin-top:16px">`;
+  let h = `<h1>Stories</h1><div class="sub">Each story's views on every platform, added up.</div>` + platformChips(PFILTER, "setP") + `<div class="panel">`;
   if (!list.length) return h + `<div class="empty">No posts found yet.</div></div>`;
   h += list.slice(0,40).map(s => `<div class="story">
       <div class="thumb" ${s.thumb ? `style="background-image:url('${esc(s.thumb)}')"` : ""}></div>
@@ -423,6 +430,23 @@ function viewStories(){
         <div class="per">${ORDER.filter(p => s.per[p]).map(p => `<a href="${esc(s.per[p].url||"#")}" target="_blank" rel="noopener">${pf(p)}</a><span class="v">${fmtN(s.per[p].views)} views, ${fmtN(s.per[p].likes)} likes</span>`).join("")}</div>
       </div></div>`).join("");
   return h + `</div>`;
+}
+
+function viewPlatformPosts(p){
+  const d = brand().platforms[p] || {};
+  const posts = (d.posts||[]).slice().sort((a,b)=>(b.published_at||"").localeCompare(a.published_at||""));
+  const tv = posts.reduce((n,x)=>n+(x.views||0),0), tl = posts.reduce((n,x)=>n+(x.likes||0),0), tc = posts.reduce((n,x)=>n+(x.comments||0),0);
+  let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? "Waiting on TikTok's review." : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
+  if (!d.ok) return h;
+  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
+      <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
+      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a>
+        <div class="small">${x.published_at ? fmtDay(x.published_at)+", "+fmtTime(x.published_at) : ""}</div>
+        <div class="total"><span class="num">${fmtN(x.views)}</span><span class="small">views</span></div>
+        <div class="small">${fmtN(x.likes)} likes, ${fmtN(x.comments)} comments${x.shares!=null?`, ${fmtN(x.shares)} shares`:""}</div>
+      </div></div>`).join("") : `<div class="empty">No posts yet.</div>`) + `</div>`;
+  return h;
 }
 
 function allComments(){
