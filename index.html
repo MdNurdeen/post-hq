@@ -213,7 +213,7 @@ const store = {
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "reply", PFILTER = "all";
+let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -586,8 +586,7 @@ function viewComments(){
   const open = every.filter(needsReply).length;
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
-    <div class="chips" style="margin-top:14px;margin-bottom:8px"><button class="chip" style="font-weight:500" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')">Needs reply${open?` (${open})`:""}</button></div>
-    <div class="chips">` +
+    <div class="chips" style="margin-top:14px"><button class="chip" style="flex:0 0 auto;font-weight:500" aria-pressed="${CFILTER==="reply"}" onclick="setC('reply')" title="Needs reply">↩${open?` <span style="background:var(--signal);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700">${open}</span>`:""}</button>` +
     ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
     h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px">
