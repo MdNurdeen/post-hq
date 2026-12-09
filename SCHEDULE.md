@@ -154,3 +154,16 @@ only Wednesday was edited) and does not touch unchanged posts.
 Video files themselves live in private storage (laptop week folder
 today; private cloud storage if the laptop is to be removed) — never
 in the public GitHub repo. The sheet holds the video reference.
+
+## Claude handoff format
+
+Claude delivers one week folder: the `.mp4` files plus one sheet
+(`schedule.csv`, template: `library-sheet-template.csv` in this repo)
+with one row per video — date, video file name, slug, title,
+YouTube title, description, caption, first comment, `linked_slug`,
+and per-platform times. Claude does not assign PT IDs; the importer/
+script assigns the next sequential ID per row and converts
+`linked_slug` to `linked_id`, so IDs never collide. On the laptop,
+Claude writes the folder straight into `post-hq/weeks/<monday>/`;
+from Claude on the web, download the folder as a zip and unzip it
+there (or upload it into the Library once cloud storage exists).
