@@ -650,8 +650,7 @@ function viewWeek(){
   const vids = schedVideos().slice().sort((a,b) => schedEarliest(a).localeCompare(schedEarliest(b)));
   if (!vids.length){
     if (SCHED_STATE === "loading") return `<h1>This week</h1><div class="panel" style="margin-top:14px"><div class="empty">Loading the master schedule…</div></div>`;
-    return `<h1>This week</h1><div class="sub">The master schedule lives in schedule.json in your post-hq repo.</div>
-      <div class="panel" style="margin-top:14px"><div class="empty">No master schedule found yet. Once schedule.json is in the repo, your week shows up here and every edit you make here is the real schedule the posting script follows.</div></div>`;
+    return `<h1>This week</h1><div class="btns" style="margin:12px 0"><button class="btn" style="width:100%" onclick="requestSchedule()">Schedule</button></div><div class="panel" style="margin-top:14px"><div class="empty">Nothing scheduled yet. Tap Schedule and your laptop will schedule the Library week; the actual scheduled videos will show up here.</div></div>`;
   }
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
