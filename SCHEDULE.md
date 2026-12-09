@@ -33,12 +33,13 @@ sweep / Muse / Noor in the app).
 ## Weekly intake — the whole process
 
 1. **Make the videos.** Claude builds the week's videos. Noor drops
-   them in the dump folder on his laptop:
-   `/Users/noor/Desktop/people tells/video-dump/` — the videos stay on
-   the laptop, never on GitHub (the repo is public and videos are
-   large; only `schedule.json` text goes online). The scheduling
-   script lives in the same `people tells` folder and reads
-   `video-dump/` when Noor runs it. This works with no Muse involved.
+   them in the week folder on his laptop:
+   `/Users/noor/Desktop/post-hq/weeks/<week>/` with a `schedule.csv`
+   (existing system, verified Dec 9, 2026: Practice Run.command reads
+   the newest `weeks/*/` folder; the CSV names the video file, title,
+   description, caption and per-platform times). Videos stay on the
+   laptop, never on GitHub (the repo is public and videos are large;
+   only `schedule.json` text goes online).
    Each video is an `.mp4` plus a same-name `.txt` sidecar with its
    title, YouTube title, caption and first comment, and the file name
    carries its slot, e.g. `2026-12-14_0700_new-wardrobe.mp4` +
@@ -138,3 +139,18 @@ sweep / Muse / Noor in the app).
 4. Never change `id`, and never delete entries — posted entries are the
    record Post HQ uses to match views/comments back to the video.
 5. New videos get the next sequential ID.
+
+## Library section (Noor, Dec 9, 2026)
+
+Post HQ gets a **Library** section (not "dump"): Noor adds a video,
+it gets the next sequential ID, and one sheet row holds everything
+for that ID — video, title, caption, first comment, per-platform
+times, status, and `linked_id` (another video's ID to link/tag, e.g.
+YouTube related video or part 2 → part 1). The sheet is this master
+schedule; Week edits update the same row. The scheduling script reads
+the whole row by ID and schedules from it. On a re-run it changes
+only rows/fields that differ from `applied` (e.g. only Wednesday if
+only Wednesday was edited) and does not touch unchanged posts.
+Video files themselves live in private storage (laptop week folder
+today; private cloud storage if the laptop is to be removed) — never
+in the public GitHub repo. The sheet holds the video reference.
