@@ -303,10 +303,12 @@ def tiktok(bot: Bot, post, when: datetime):
     want_date, want_time = when.strftime("%b %-d, %Y"), when.strftime("%H:%M")
 
     def date_field():
-        return bot.visible(p.get_by_text(date_re), timeout=6000)
+        return bot.visible(p.locator('[role="combobox"][aria-label="Select date"] .Picker__value'),
+                           p.get_by_text(date_re), timeout=6000)
 
     def time_field():
-        return bot.visible(p.get_by_text(time_re), timeout=6000)
+        return bot.visible(p.locator('[role="combobox"][aria-label="Select time"] .Picker__value'),
+                           p.get_by_text(time_re), timeout=6000)
 
     def choose_schedule():
         dismiss_popups()
@@ -318,65 +320,52 @@ def tiktok(bot: Bot, post, when: datetime):
     bot.step("Choose 'Schedule' under 'When to post'", choose_schedule)
     bot.dump_html("tiktok-when-to-post")
 
-    def below(field, loc):
-        """Visible matches that sit in the popup under a field."""
-        fb = field.bounding_box()
-        out = []
-        for el in loc.filter(visible=True).all():
-            bb = el.bounding_box()
-            if bb and fb and bb["y"] > fb["y"] + fb["height"] - 2 and abs(bb["x"] - fb["x"]) < 700:
-                out.append((el, bb))
-        return out
+    def open_dialog():
+        return p.locator('[role="dialog"]').filter(visible=True).last
 
     def set_date():
-        f = date_field()
-        if f.inner_text().strip() == want_date:
+        if date_field().inner_text().strip() == want_date:
             return
-        f.click()
+        p.locator('[role="combobox"][aria-label="Select date"]').first.click()
         bot.pause(0.6, 1)
         bot.dump_html("tiktok-date-picker")
-        for _ in range(3):                    # move to the right month if needed
-            header = p.get_by_text(re.compile(when.strftime("%B") + r"|" + when.strftime("%b") + r"\b")).filter(visible=True)
-            if header.count():
+        suffix = (lambda d: "th" if 11 <= d % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(d % 10, "th"))(when.day)
+        label = f"{when:%B} {when.day}{suffix}, {when.year}"          # December 10th, 2026
+        for _ in range(3):
+            day = p.locator(f'button.DatePicker__day[aria-label$="{label}"]').filter(visible=True)
+            if day.count():
                 break
-            arrows = below(f, p.locator('[class*="arrow" i], [class*="next" i], [aria-label*="next" i]'))
-            if not arrows:
-                break
-            max(arrows, key=lambda t: t[1]["x"])[0].click()
+            p.get_by_role("button", name="Next month").filter(visible=True).first.click()
             bot.pause(0.4, 0.7)
-        days = below(f, p.get_by_text(str(when.day), exact=True))
-        if not days:
-            raise StepFailed("day not found in the calendar")
-        days[0][0].click()
+        day.first.click()
         bot.pause(0.6, 1)
         if date_field().inner_text().strip() != want_date:
             raise StepFailed(f"date shows {date_field().inner_text().strip()}")
     bot.step(f"Set the date to {want_date}", set_date, hint=f"Pick {want_date}.")
 
     def set_time():
-        f = time_field()
-        if f.inner_text().strip() == want_time:
+        if time_field().inner_text().strip() == want_time:
             return
-        f.click()
+        p.locator('[role="combobox"][aria-label="Select time"]').first.click()
         bot.pause(0.6, 1)
         bot.dump_html("tiktok-time-picker")
-        hrs = below(f, p.get_by_text(when.strftime("%H"), exact=True))
-        if not hrs:
+        dlg = open_dialog()
+        hrs = dlg.get_by_text(when.strftime("%H"), exact=True)
+        if not hrs.count():
             raise StepFailed("hour not found")
-        hrs.sort(key=lambda t: t[1]["x"])
-        hrs[0][0].scroll_into_view_if_needed()
-        hrs[0][0].click()
+        hrs.first.scroll_into_view_if_needed()
+        hrs.first.click()
         bot.pause(0.4, 0.7)
-        mins = below(f, p.get_by_text(when.strftime("%M"), exact=True))
-        mins.sort(key=lambda t: t[1]["x"])
-        if not mins:
+        mins = open_dialog().get_by_text(when.strftime("%M"), exact=True)
+        if not mins.count():
             raise StepFailed("minute not found")
-        mins[-1][0].scroll_into_view_if_needed()
-        mins[-1][0].click()                   # minutes are the right-hand column
+        mins.last.scroll_into_view_if_needed()
+        mins.last.click()                      # minutes are the second column
         bot.pause(0.4, 0.7)
-        p.keyboard.press("Escape")
         if time_field().inner_text().strip() != want_time:
+            p.keyboard.press("Escape")
             raise StepFailed(f"time shows {time_field().inner_text().strip()}")
+        p.keyboard.press("Escape")
     bot.step(f"Set the time to {when:%-I:%M %p} ({want_time})", set_time,
              hint=f"Pick {want_time}.")
 
