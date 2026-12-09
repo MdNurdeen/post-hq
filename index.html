@@ -600,8 +600,7 @@ function viewComments(){
         <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
         <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}</span>${pf("tiktok")}</span>
       </a>
-      <div class="msg"><span class="av">💬</span><div class="mbody"><p><b>${fmtN(v.comment_count)} comments</b></p>
-      <div class="meta2"><span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span>${v.share_count!=null?`<span>${fmtN(v.share_count)} shares</span>`:""}</div></div></div>
+      ${bubble("TikTok", `${fmtN(v.comment_count)} comments on this video`, v.create_time ? new Date(v.create_time*1000).toISOString() : "", false, `<span>${fmtN(v.view_count)} views</span><span>${fmtN(v.like_count)} likes</span>`)}
     </div>`).join("")
       : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
     h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so this shows comment counts per video. Tap a video in the TikTok app to read and reply.</p>`;
