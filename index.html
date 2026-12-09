@@ -481,6 +481,7 @@ function viewWeek(){
   return h;
 }
 
+const firstLine = t => String(t||"").split(/\n/)[0].trim() || String(t||"");
 function viewStories(){
   if (PFILTER !== "all") return viewPlatformPosts(PFILTER);
   const list = stories();
@@ -488,7 +489,7 @@ function viewStories(){
   if (!list.length) return h + `<div class="empty">No posts found yet.</div></div>`;
   h += list.slice(0,40).map(s => `<div class="story">
       <div class="thumb" ${s.thumb ? `style="background-image:url('${esc(s.thumb)}')"` : ""}></div>
-      <div><div class="title">${esc(s.title)}</div>
+      <div><div class="title">${esc(firstLine(s.title))}</div>
         <div class="small">${s.at ? fmtDay(s.at) : ""}</div>
         <div class="total"><span class="num">${fmtN(s.views)}</span><span class="small">views, ${fmtN(s.likes)} likes, ${fmtN(s.comments)} comments</span></div>
         ${shareBar(ORDER.map(p => ({p, v:(s.per[p]||{}).views||0})))}
@@ -507,7 +508,7 @@ function viewPlatformPosts(p){
   h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
       <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
-      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title)}</a>
+      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(firstLine(x.title))}</a>
         <div class="small">${x.published_at ? fmtDay(x.published_at)+", "+fmtTime(x.published_at) : ""}</div>
         <div class="total"><span class="num">${fmtN(x.views)}</span><span class="small">views</span></div>
         <div class="small">${fmtN(x.likes)} likes, ${fmtN(x.comments)} comments${x.shares!=null?`, ${fmtN(x.shares)} shares`:""}</div>
@@ -699,7 +700,7 @@ function tiktokPanel(){
   let h = `<div class="panel"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
   h += `<div class="panel" style="margin-top:12px">` + (TT.videos.length ? TT.videos.map(x => `<div class="story">
       <div class="thumb" ${x.cover_image_url ? `style="background-image:url('${esc(x.cover_image_url)}')"` : ""}></div>
-      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(x.title||"TikTok video")}</a>
+      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(firstLine(x.title)||"TikTok video")}</a>
         <div class="total"><span class="num">${fmtN(x.view_count)}</span><span class="small">views</span></div>
         <div class="small">${fmtN(x.like_count)} likes, ${fmtN(x.comment_count)} comments${x.share_count!=null?`, ${fmtN(x.share_count)} shares`:""}</div>
       </div></div>`).join("") : `<div class="empty">No videos yet.</div>`) + `</div>`;
