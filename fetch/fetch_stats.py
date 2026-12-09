@@ -105,12 +105,17 @@ def youtube(cfg):
             c = t["snippet"]["topLevelComment"]["snippet"]
             vid = t["snippet"].get("videoId", "")
             mine = (c.get("authorChannelId") or {}).get("value") == cid
-            answered = any((r["snippet"].get("authorChannelId") or {}).get("value") == cid
-                           for r in (t.get("replies") or {}).get("comments", []))
+            thread = sorted(({"author": r["snippet"].get("authorDisplayName", ""),
+                              "text": r["snippet"].get("textOriginal", ""),
+                              "at": r["snippet"].get("publishedAt"),
+                              "mine": (r["snippet"].get("authorChannelId") or {}).get("value") == cid}
+                             for r in (t.get("replies") or {}).get("comments", [])), key=lambda r: r["at"] or "")
+            last_mine = (thread[-1]["mine"] if thread else mine)
+            answered = last_mine
             comments.append({"post_id": vid, "post_title": titles.get(vid, ""), "author": c.get("authorDisplayName", ""),
                              "text": c.get("textOriginal", ""), "at": c.get("publishedAt"), "likes": c.get("likeCount", 0),
                              "url": f"https://www.youtube.com/watch?v={vid}&lc={t['id']}",
-                             "replied": answered, "mine": mine})
+                             "replied": answered, "mine": mine, "thread": thread})
     except Exception as e:  # comments disabled, etc.
         warnings.append(f"YouTube comments: {e}")
     st = ch.get("statistics", {})
@@ -197,13 +202,15 @@ def instagram(cfg, meta):
         if i < 12 and m.get("comments_count"):
             try:
                 own = (me.get("username") or "").lower()
-                for c in get(f"{m['id']}/comments", fields="id,text,username,timestamp,like_count,replies{username}", limit=25).get("data", []):
-                    reps = (c.get("replies") or {}).get("data", [])
+                for c in get(f"{m['id']}/comments", fields="id,text,username,timestamp,like_count,replies{username,text,timestamp}", limit=25).get("data", []):
+                    reps = sorted((c.get("replies") or {}).get("data", []), key=lambda r: r.get("timestamp") or "")
+                    thread = [{"author": r.get("username", ""), "text": r.get("text", ""), "at": r.get("timestamp"),
+                               "mine": (r.get("username") or "").lower() == own} for r in reps]
                     comments.append({"post_id": m["id"], "post_title": posts[-1]["title"], "author": c.get("username", ""),
                                      "text": c.get("text", ""), "at": c.get("timestamp"), "likes": c.get("like_count", 0),
                                      "url": m.get("permalink", ""),
-                                     "replied": any((r.get("username") or "").lower() == own for r in reps),
-                                     "mine": (c.get("username") or "").lower() == own})
+                                     "replied": bool(thread) and thread[-1]["mine"],
+                                     "mine": (c.get("username") or "").lower() == own, "thread": thread})
             except Exception as e:
                 warnings.append(f"Instagram comments: {e}")
     comments.sort(key=lambda c: c["at"] or "", reverse=True)
