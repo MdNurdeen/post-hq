@@ -369,7 +369,7 @@ async function lockBox(obj, password){
 async function saveVault(quiet){
   const token = store.get("phq_token"), repo = repoInfo();
   if (!PASSWORD || !token || !repo) return false;
-  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_ignored:store.get("phq_ignored")};
+  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_tt_refresh:store.get("phq_tt_refresh"), phq_ignored:store.get("phq_ignored")};
   try {
     const text = await lockBox(keys, PASSWORD);
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
@@ -502,7 +502,8 @@ function stories(){
     const key = norm(post.title).slice(0,40), hay = norm(post.title);
     let s2 = list.find(x => key && (x.key === key || hay.includes(x.key) || x.hay.includes(key)));
     if (!s2){ s2 = {key, hay, title:post.title, thumb:post.thumb, at:post.published_at, per:{}}; list.push(s2); }
-    if (!s2.per.tiktok) s2.per.tiktok = post;
+    s2.per.tiktok = post; // live TikTok data beats any stale dashboard entry
+    if ((post.published_at||"") > (s2.at||"")) s2.at = post.published_at;
     if (!s2.thumb && post.thumb) s2.thumb = post.thumb;
   }
   for (const s of list){
@@ -559,8 +560,10 @@ function viewToday(){
   // were posted outside the master schedule (e.g. this morning's video).
   const groups = [];
   for (const s of today){
-    const g = groups.find(g => g.title === s.title && g.time === s.time);
-    if (g) g.slots.push(s); else groups.push({title:s.title, time:s.time, id:s.id||"", slots:[s]});
+    // One line per video, even when platforms posted at different times.
+    const g = groups.find(g => (s.id && g.id === s.id) || g.title === s.title);
+    if (g){ g.slots.push(s); if (Date.parse(s.time) < Date.parse(g.time)) g.time = s.time; }
+    else groups.push({title:s.title, time:s.time, id:s.id||"", slots:[s]});
   }
   for (const story of stories()){
     const live = ORDER.filter(p => story.per[p] && story.per[p].published_at && dayKey(story.per[p].published_at) === tk);
@@ -851,7 +854,21 @@ async function ttFetch(path, opt={}){
   if (!r.ok || (j.error && j.error.code && j.error.code !== "ok")) throw new Error((j.error && j.error.message) || ("TikTok said " + r.status));
   return j.data || {};
 }
-async function loadTikTok(){
+async function refreshTikTokToken(){
+  const key = store.get("phq_tt_key"), sec = store.get("phq_tt_secret"), ref = store.get("phq_tt_refresh");
+  if (!key || !sec || !ref) return false;
+  try {
+    const body = new URLSearchParams({client_key:key, client_secret:sec, grant_type:"refresh_token", refresh_token:ref});
+    const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) return false;
+    store.set("phq_tt_token", j.access_token);
+    if (j.refresh_token) store.set("phq_tt_refresh", j.refresh_token);
+    saveVault(true);
+    return true;
+  } catch(e){ return false; }
+}
+async function loadTikTok(retried){
   if (!store.get("phq_tt_token") || TT.busy) return;
   TT.busy = true;
   try {
@@ -865,7 +882,14 @@ async function loadTikTok(){
       cursor = v.cursor;
     }
     TT.error = "";
-  } catch(e){ TT.error = e.message; }
+  } catch(e){
+    TT.busy = false;
+    // Access tokens expire in a day; refresh once instead of dropping TikTok.
+    if (!retried && await refreshTikTokToken()) return loadTikTok(true);
+    TT.error = e.message;
+    if (DATA) render();
+    return;
+  }
   TT.busy = false;
   if (DATA) render();
 }
@@ -886,6 +910,7 @@ async function handleTikTokReturn(){
     if (!r.ok || !j.access_token) throw new Error(j.error_description || j.message || ("TikTok said " + r.status));
     store.set("phq_tt_token", j.access_token);
     if (j.refresh_token) store.set("phq_tt_refresh", j.refresh_token);
+    saveVault(true);
     TT.busy = false;
     await loadTikTok();
     toast("TikTok connected.");
