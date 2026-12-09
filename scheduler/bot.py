@@ -62,6 +62,13 @@ class Bot:
             time.sleep(0.25)
         raise StepFailed("couldn't find it on the page")
 
+    def dump_html(self, name):
+        """Save the page's HTML next to the screenshots, so steps can be fixed when a site changes."""
+        try:
+            (self.shots / f"{name}.html").write_text(self.page.content(), encoding="utf-8")
+        except Exception:
+            pass
+
     def shot(self, name):
         safe = re.sub(r"[^A-Za-z0-9_-]+", "-", f"{self.label}-{name}")[:80]
         path = self.shots / f"{time.strftime('%H%M%S')}-{safe}.png"

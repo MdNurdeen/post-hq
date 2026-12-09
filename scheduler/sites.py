@@ -185,36 +185,66 @@ def instagram(bot: Bot, post, when: datetime, meta):
     bot.step("Click Next until the Share step (with scheduling)", go_to_share,
              hint="Click Next until you see the scheduling options.")
 
-    bot.step("Choose 'Schedule'",
-             lambda: bot.visible(p.get_by_role("radio", name=re.compile(r"^Schedule", re.I)),
-                                 p.get_by_role("switch", name=re.compile("Schedule|Set date and time", re.I)),
-                                 p.get_by_text(re.compile(r"^Schedule$"))).click())
+    bot.dump_html("meta-share-step")
 
-    date_txt = when.strftime("%m/%d/%Y")
-    hh, mm, ap = when.strftime("%-I"), when.strftime("%M"), when.strftime("%p")
+    def choose_schedule():
+        sec = p.locator("div").filter(has_text="Scheduling options").filter(
+            has=p.get_by_text("Share now", exact=True)).last
+        sec.get_by_text("Schedule", exact=True).first.click()
+        bot.pause(1, 2)
+        p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).first.wait_for(timeout=8000)
+    bot.step("Choose 'Schedule' under Scheduling options", choose_schedule)
+    bot.dump_html("meta-scheduling")
 
-    def set_date():
-        box = bot.visible(p.locator('input[placeholder*="mm/dd/yyyy" i]'),
-                          p.get_by_role("textbox", name=re.compile("date", re.I)))
-        box.click()
-        box.fill(date_txt)
-        box.press("Enter")
-    bot.step(f"Set the date to {when:%b %-d, %Y}", set_date)
+    date_slash = when.strftime("%m/%d/%Y")
+    date_long = when.strftime("%b %-d, %Y")
+    hh, mm, ap = when.strftime("%I"), when.strftime("%M"), when.strftime("%p")
 
-    def set_time():
-        h = bot.visible(p.get_by_role("spinbutton", name=re.compile("hour", re.I)),
-                        p.locator('input[aria-label*="hour" i]'))
-        h.fill(hh)
-        p.locator('[aria-label*="minute" i]').filter(visible=True).first.fill(mm)
-        mer = p.locator('[aria-label*="meridiem" i], [aria-label*="AM/PM" i]').filter(visible=True)
-        if mer.count():
-            mer.first.fill(ap)
-    bot.step(f"Set the time to {when:%-I:%M %p}", set_time,
-             hint=f"Set the time to {when:%-I:%M %p}.")
+    def set_dates():
+        boxes = p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).all()
+        if not boxes:
+            raise StepFailed("no date boxes")
+        for box in boxes:                      # one for Facebook, one for Instagram
+            box.click()
+            p.keyboard.press("ControlOrMeta+A")
+            p.keyboard.type(date_slash, delay=40)
+            p.keyboard.press("Enter")
+            bot.pause(0.5, 1)
+        p.keyboard.press("Escape")
+    bot.step(f"Set the date to {date_long} (Facebook and Instagram)", set_dates,
+             hint=f"Set both dates to {date_long}.")
 
-    bot.check(f"Check the schedule shows {when:%b %-d, %-I:%M %p}",
-              lambda: date_txt in (p.locator('input[placeholder*="mm/dd/yyyy" i]').first.input_value() or ""),
-              hint=f"Make sure it says {when:%b %-d, %Y} at {when:%-I:%M %p}.")
+    def set_times():
+        hours = p.get_by_role("spinbutton", name=re.compile("hour", re.I)).filter(visible=True).all()
+        if not hours:
+            raise StepFailed("no time boxes")
+        mins = p.get_by_role("spinbutton", name=re.compile("minute", re.I)).filter(visible=True).all()
+        mers = p.get_by_role("spinbutton", name=re.compile("meridiem|am/pm|period", re.I)).filter(visible=True).all()
+        for i, h in enumerate(hours):          # Facebook row, then Instagram row
+            h.click()
+            p.keyboard.type(hh, delay=60)
+            if i < len(mins):
+                mins[i].click()
+                p.keyboard.type(mm, delay=60)
+            if i < len(mers):
+                mers[i].click()
+                p.keyboard.type(ap[0], delay=60)
+            bot.pause(0.4, 0.8)
+    bot.step(f"Set the time to {when:%-I:%M %p} (Facebook and Instagram)", set_times,
+             hint=f"Set both times to {when:%-I:%M %p}.")
+
+    def meta_ok():
+        dates = [b.input_value() for b in p.locator('input[placeholder*="mm/dd/yyyy" i]').filter(visible=True).all()]
+        if not dates or not all(d in (date_slash, date_long) or d.strip() == date_long for d in dates):
+            return False
+        def val(loc):
+            return (loc.get_attribute("aria-valuetext") or loc.inner_text() or "").strip().upper()
+        hrs = [val(x) for x in p.get_by_role("spinbutton", name=re.compile("hour", re.I)).filter(visible=True).all()]
+        mns = [val(x) for x in p.get_by_role("spinbutton", name=re.compile("minute", re.I)).filter(visible=True).all()]
+        return (hrs and all(h.lstrip("0") == hh.lstrip("0") for h in hrs)
+                and all(m == mm for m in mns))
+    bot.check(f"Check both rows show {date_long} {when:%-I:%M %p}", meta_ok,
+              hint=f"Make sure Facebook AND Instagram both say {date_long} at {when:%-I:%M %p}.")
 
     if bot.final_click("Schedule", lambda: p.get_by_role("button", name=re.compile(r"^Schedule$")).filter(visible=True).last.click()):
         bot.step("Confirm Meta scheduled it",
@@ -243,68 +273,111 @@ def tiktok(bot: Bot, post, when: datetime):
     bot.step("Wait for the upload",
              lambda: _wait_text(p, r"Uploaded", 20 * 60 * 1000))
 
+    def dismiss_popups():
+        for name in ("Got it", "Allow", "Not now", "OK"):
+            btn = p.get_by_role("button", name=name, exact=True).filter(visible=True)
+            if btn.count():
+                btn.first.click()
+                bot.pause(0.4, 0.8)
+
     caption = post.caption or post.title
 
     def type_caption():
+        dismiss_popups()
         box = bot.visible(p.locator(".public-DraftEditor-content"), p.locator('[contenteditable="true"]'))
         bot.type_into(box, caption)
         p.keyboard.press("Escape")          # close any hashtag suggestion list
+        if caption.split()[0].lower() not in box.inner_text().lower():
+            raise StepFailed("caption didn't take")
     bot.step("Type the caption", type_caption)
 
-    for name in ("Got it", "Allow", "Not now"):
-        b = p.get_by_role("button", name=name).filter(visible=True)
-        if b.count():
-            b.first.click()
+    date_re = re.compile(r"^[A-Z][a-z]{2} \d{1,2}, \d{4}$")     # Dec 8, 2026
+    time_re = re.compile(r"^\d{2}:\d{2}$")                       # 18:40
+    want_date, want_time = when.strftime("%b %-d, %Y"), when.strftime("%H:%M")
 
-    bot.step("Choose 'Schedule' under 'When to post'",
-             lambda: bot.visible(p.get_by_role("radio", name=re.compile(r"^Schedule", re.I)),
-                                 p.get_by_text(re.compile(r"^Schedule$"))).click())
-    bot.pause(1, 2)
-    for name in ("Allow", "Got it", "Confirm"):
-        b = p.get_by_role("button", name=name).filter(visible=True)
-        if b.count():
-            b.first.click()
+    def date_field():
+        return bot.visible(p.get_by_text(date_re), timeout=6000)
 
-    want_date, want_time = when.strftime("%Y-%m-%d"), when.strftime("%H:%M")
+    def time_field():
+        return bot.visible(p.get_by_text(time_re), timeout=6000)
 
-    def find_input(pattern):
-        for inp in p.locator("input").filter(visible=True).all():
-            try:
-                if re.match(pattern, inp.input_value() or ""):
-                    return inp
-            except Exception:
-                pass
-        raise StepFailed("no such input")
+    def choose_schedule():
+        dismiss_popups()
+        p.get_by_text("When to post", exact=True).first.scroll_into_view_if_needed()
+        p.get_by_text("Schedule", exact=True).filter(visible=True).first.click()
+        bot.pause(1, 2)
+        dismiss_popups()
+        date_field()                         # appears once Schedule is chosen
+    bot.step("Choose 'Schedule' under 'When to post'", choose_schedule)
+    bot.dump_html("tiktok-when-to-post")
 
-    def set_time():
-        box = find_input(r"^\d{2}:\d{2}$")
-        box.click()
-        bot.pause()
-        hours = p.get_by_text(when.strftime("%H"), exact=True).filter(visible=True)
-        hours.first.click()
-        bot.pause(0.3, 0.6)
-        mins = p.get_by_text(when.strftime("%M"), exact=True).filter(visible=True)
-        mins.last.click()
-        p.keyboard.press("Escape")
-    bot.step(f"Set the time to {want_time}", set_time, hint=f"Pick {when:%-I:%M %p} ({want_time}).")
+    def below(field, loc):
+        """Visible matches that sit in the popup under a field."""
+        fb = field.bounding_box()
+        out = []
+        for el in loc.filter(visible=True).all():
+            bb = el.bounding_box()
+            if bb and fb and bb["y"] > fb["y"] + fb["height"] - 2 and abs(bb["x"] - fb["x"]) < 700:
+                out.append((el, bb))
+        return out
 
     def set_date():
-        box = find_input(r"^\d{4}-\d{2}-\d{2}$")
-        box.click()
-        bot.pause()
-        if box.input_value() != want_date:
-            cur = datetime.strptime(box.input_value(), "%Y-%m-%d")
-            if (when.year, when.month) != (cur.year, cur.month):
-                nxt = p.locator('[class*="arrow"]').filter(visible=True).last
-                nxt.click()
-                bot.pause(0.3, 0.6)
-            p.get_by_text(str(when.day), exact=True).filter(visible=True).first.click()
-    bot.step(f"Set the date to {when:%b %-d}", set_date, hint=f"Pick {when:%b %-d}.")
+        f = date_field()
+        if f.inner_text().strip() == want_date:
+            return
+        f.click()
+        bot.pause(0.6, 1)
+        bot.dump_html("tiktok-date-picker")
+        for _ in range(3):                    # move to the right month if needed
+            header = p.get_by_text(re.compile(when.strftime("%B") + r"|" + when.strftime("%b") + r"\b")).filter(visible=True)
+            if header.count():
+                break
+            arrows = below(f, p.locator('[class*="arrow" i], [class*="next" i], [aria-label*="next" i]'))
+            if not arrows:
+                break
+            max(arrows, key=lambda t: t[1]["x"])[0].click()
+            bot.pause(0.4, 0.7)
+        days = below(f, p.get_by_text(str(when.day), exact=True))
+        if not days:
+            raise StepFailed("day not found in the calendar")
+        days[0][0].click()
+        bot.pause(0.6, 1)
+        if date_field().inner_text().strip() != want_date:
+            raise StepFailed(f"date shows {date_field().inner_text().strip()}")
+    bot.step(f"Set the date to {want_date}", set_date, hint=f"Pick {want_date}.")
+
+    def set_time():
+        f = time_field()
+        if f.inner_text().strip() == want_time:
+            return
+        f.click()
+        bot.pause(0.6, 1)
+        bot.dump_html("tiktok-time-picker")
+        hrs = below(f, p.get_by_text(when.strftime("%H"), exact=True))
+        if not hrs:
+            raise StepFailed("hour not found")
+        hrs.sort(key=lambda t: t[1]["x"])
+        hrs[0][0].scroll_into_view_if_needed()
+        hrs[0][0].click()
+        bot.pause(0.4, 0.7)
+        mins = below(f, p.get_by_text(when.strftime("%M"), exact=True))
+        mins.sort(key=lambda t: t[1]["x"])
+        if not mins:
+            raise StepFailed("minute not found")
+        mins[-1][0].scroll_into_view_if_needed()
+        mins[-1][0].click()                   # minutes are the right-hand column
+        bot.pause(0.4, 0.7)
+        p.keyboard.press("Escape")
+        if time_field().inner_text().strip() != want_time:
+            raise StepFailed(f"time shows {time_field().inner_text().strip()}")
+    bot.step(f"Set the time to {when:%-I:%M %p} ({want_time})", set_time,
+             hint=f"Pick {want_time}.")
 
     bot.check(f"Check TikTok shows {want_date} {want_time}",
-              lambda: find_input(r"^\d{4}-\d{2}-\d{2}$").input_value() == want_date
-              and find_input(r"^\d{2}:\d{2}$").input_value() == want_time,
-              hint=f"Make sure it says {want_date} at {want_time}.")
+              lambda: date_field().inner_text().strip() == want_date
+              and time_field().inner_text().strip() == want_time
+              and not p.get_by_text(re.compile("at least 15 minutes", re.I)).filter(visible=True).count(),
+              hint=f"Make sure it says {want_date} at {want_time} with no red warning.")
 
     def click_schedule():
         bot.visible(p.locator('[data-e2e="post_video_button"]'),
