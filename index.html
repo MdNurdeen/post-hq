@@ -251,7 +251,7 @@ const store = {
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all";
+let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all", WFILTER = "queued";
 let WEEK_OPEN=null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -645,6 +645,8 @@ function platformChips(cur, fn){
     `<button class="chip" aria-pressed="${cur===p}" onclick="${fn}('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
 }
 function setP(p){ PFILTER = p; render(); }
+function setW(w){ WFILTER = w; render(); }
+function weekChips(counts){ return `<div class="chips">${[["queued","Queued"],["scheduled","Scheduled"],["posted","Posted"]].map(([k,l]) => `<button class="chip" aria-pressed="${WFILTER===k}" onclick="setW('${k}')">${l} ${counts[k]}</button>`).join("")}</div>`; }
 
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
@@ -660,11 +662,13 @@ function viewWeek(){
   let h = `<h1>This week</h1><div class="btns" style="margin:12px 0"><button class="btn" style="width:100%" onclick="requestSchedule()">Schedule</button></div><div class="sub">${vids.length} videos in Library. Tap Schedule to schedule what is not scheduled yet. Tap a video to edit its caption, first comment, or time — saving updates the master schedule for real.</div>`;
   const secOf = v => ORDER.every(p => effStatus(v,p) === "posted") ? "Posted"
     : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled" : "Queued";
-  const ordered = [...vids.filter(v => secOf(v) === "Queued"), ...vids.filter(v => secOf(v) === "Scheduled"), ...vids.filter(v => secOf(v) === "Posted")];
+  const counts = {queued: vids.filter(v => secOf(v)==="Queued").length, scheduled: vids.filter(v => secOf(v)==="Scheduled").length, posted: vids.filter(v => secOf(v)==="Posted").length};
+  h += weekChips(counts);
+  const ordered = vids.filter(v => secOf(v).toLowerCase() === WFILTER);
+  if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing ${WFILTER} right now.</div></div>`;
   let lastDay = "", section = "";
   for (const v of ordered){
-    const sec = secOf(v);
-    if (sec !== section){ section = sec; lastDay = ""; h += `<div class="day"><b>${sec}</b></div>`; }
+
     const first = schedEarliest(v), dk = first ? dayKey(first) : "";
     if (dk !== lastDay){
       const label = first ? fmtDay(first) : "No date";
