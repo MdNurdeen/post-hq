@@ -209,9 +209,10 @@ const ORDER = ["youtube","instagram","tiktok"];
 const STATUS = {posted:"Posted", upcoming:"Scheduled", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
-  set(k,v){ try { localStorage.setItem(k,v) } catch(e){} },
+  set(k,v){ try { localStorage.setItem(k,v); return localStorage.getItem(k) === v; } catch(e){ return false } },
   del(k){ try { localStorage.removeItem(k) } catch(e){} }
 };
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 let SHOW_OLD = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "reply", PFILTER = "all";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -399,7 +400,7 @@ function viewToday(){
   const weekAgo = new Date(Date.now() - 7*864e5).toISOString();
   const recent = ORDER.map(p => ({p, v: ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
   h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
-      return `<div class="t-${p}">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : `<span class="off">${p === "tiktok" ? "Waiting on TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div>`;
+      return `<div class="t-${p}">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div>`;
   const total7 = recent.reduce((n,x) => n + x.v, 0);
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
       ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
@@ -521,7 +522,7 @@ function viewComments(){
   const open = every.filter(needsReply).length;
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<h1>Comments</h1><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div><div class="chips" style="margin-top:14px">` +
-    ["reply","all","youtube","instagram"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
+    ["reply","all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":p==="reply"?`Needs reply${open?` (${open})`:""}`:P[p]}</button>`).join("") + `</div>`;
   h += cs.length ? cs.map(commentRow).join("") : `<div class="panel"><div class="empty">${CFILTER==="reply" ? "Nothing waiting. You've answered everyone." : "No comments yet."}</div></div>`;
   h += `<p class="small" style="margin-top:14px">TikTok doesn't share comment text with other apps, so TikTok comments show only as counts under Stories.</p>`;
   return h;
@@ -532,18 +533,18 @@ function viewSettings(){
   const tokInfo = tok ? `Saved key: ${esc(tok.slice(0,15))}…${esc(tok.slice(-4))}, ${tok.length} characters${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
   return `<h1>Settings</h1>
   <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
-    return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
+    return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? esc(TT.user.display_name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
   <h2>Refresh button</h2><div class="panel">
     <div class="small">Refresh asks GitHub for new numbers right away. It needs a GitHub key that can only run this app's update. The key stays on this phone.</div>
     <div class="field"><label for="repoIn">Repository</label><input id="repoIn" type="text" value="${esc(repo)}" placeholder="owner/repo" autocapitalize="off"></div>
-    <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${tok ? "Paste a new key to replace it" : "github_pat_…"}"></div>
+    <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="text" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${tok ? "Paste a new key to replace it" : "github_pat_…"}"></div>
     <div class="small" style="margin-top:8px">${tokInfo}</div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button>${tok ? `<button class="btn quiet" onclick="store.del('phq_token');render();toast('Key removed.')">Remove key</button>` : ""}</div>
   </div>
   <h2>TikTok connection</h2><div class="panel">
     <div class="small">Paste the TikTok app client key and client secret from the TikTok developer portal (sandbox keys for the review demo). They stay on this device only and are never uploaded.</div>
-    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
-    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
+    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
+    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
     <div class="btns"><button class="btn" onclick="saveTikTokKeys()">Save TikTok keys</button><button class="btn quiet" onclick="connectTikTok()">Connect TikTok</button></div>
   </div>
   <h2>On this phone</h2><div class="panel">
@@ -553,21 +554,27 @@ function viewSettings(){
   ${(DATA.warnings||[]).length ? `<h2>From the last update</h2><div class="panel">${DATA.warnings.map(w=>`<p class="small" style="margin:4px 0">${esc(w)}</p>`).join("")}</div>` : ""}`;
 }
 function saveTok(){
-  const r = $("#repoIn").value.trim(), t = $("#tokIn").value.replace(/\s+/g, "");
+  const r = $("#repoIn").value.trim(), t = $("#tokIn").value.replace(/\s+/g, "") || store.get("phq_token");
   if (r) store.set("phq_repo", r);
-  if (t) store.set("phq_token", t);
-  render(); toast(t ? "Key saved." : "Saved.");
+  const ok = t ? store.set("phq_token", t) : true;
+  render(); toast(ok ? "Key saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
 }
 
 
 // ---------- TikTok Login Kit (read-only) ----------
 const TT_REDIRECT = "https://mdnurdeen.github.io/post-hq/";
 let TT = {user:null, videos:[], busy:false, error:""};
+function autoSaveKey(el, name){
+  const v = el.value.replace(/\s+/g,"");
+  if (v) store.set(name, v);
+}
 function saveTikTokKeys(){
-  const k = $("#ttKeyIn").value.replace(/\s+/g,""), sec = $("#ttSecretIn").value.replace(/\s+/g,"");
-  if (k) store.set("phq_tt_key", k);
-  if (sec) store.set("phq_tt_secret", sec);
-  render(); toast("TikTok keys saved on this device.");
+  const k = $("#ttKeyIn").value.replace(/\s+/g,"") || store.get("phq_tt_key");
+  const sec = $("#ttSecretIn").value.replace(/\s+/g,"") || store.get("phq_tt_secret");
+  const okK = k ? store.set("phq_tt_key", k) : false;
+  const okS = sec ? store.set("phq_tt_secret", sec) : false;
+  render();
+  toast(okK && okS ? "TikTok keys saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !(okK && okS));
 }
 function connectTikTok(){
   const key = store.get("phq_tt_key");
