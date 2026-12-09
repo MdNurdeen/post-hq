@@ -33,7 +33,12 @@ sweep / Muse / Noor in the app).
 ## Weekly intake — the whole process
 
 1. **Make the videos.** Claude builds the week's videos. Noor drops
-   them in one folder on the laptop, e.g. `people tells/week-2026-12-14/`.
+   them in the dump folder on his laptop:
+   `/Users/noor/Desktop/people tells/video-dump/` — the videos stay on
+   the laptop, never on GitHub (the repo is public and videos are
+   large; only `schedule.json` text goes online). The scheduling
+   script lives in the same `people tells` folder and reads
+   `video-dump/` when Noor runs it. This works with no Muse involved.
    Each video is an `.mp4` plus a same-name `.txt` sidecar with its
    title, YouTube title, caption and first comment, and the file name
    carries its slot, e.g. `2026-12-14_0700_new-wardrobe.mp4` +
