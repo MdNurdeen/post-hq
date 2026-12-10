@@ -8,9 +8,9 @@ can flag anything that didn't go live.
 
 week.json:
 {
-  "brand": "People Tells",
+  "brand": "Example Brand",
   "items": [
-    {"title": "Leo Finds the Lost Wallet",
+    {"title": "Example title",
      "platforms": {
         "youtube":   {"time": "2026-12-14T09:00:00-04:00", "scheduler": "scheduled"},
         "instagram": {"time": "2026-12-14T12:00:00-04:00", "scheduler": "scheduled"},
@@ -37,7 +37,7 @@ def main():
         sys.exit(__doc__)
     week = json.loads(Path(sys.argv[1]).read_text())
     pw = os.environ.get("DASHBOARD_PASSWORD") or getpass.getpass("Dashboard password: ")
-    brand = week.get("brand", "People Tells")
+    brand = week.get("brand") or sys.exit("week.json must include a brand.")
     subprocess.run(["git", "-C", str(ROOT), "pull", "--rebase", "-q"], check=False)
     path = ROOT / "data" / "schedule.enc"
     items = []
