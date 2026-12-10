@@ -19,7 +19,7 @@
 <style>
 :root{
   --bg:#EEF0F3; --surface:#FFFFFF; --ink:#18203A; --soft:#5E667C; --faint:#98A0B3; --line:#DCE0E7;
-  --signal:#E5483F;            /* the red of the People Tells eye: "now" and anything needing you */
+  --signal:#E5483F;            /* the red of the signal colour: "now" and anything needing you */
   --ok:#177A4A; --wait:#5E667C;
   /* pill backgrounds only: scheduled = soft yellow, posted = soft green, library = grey, failed = red */
   --sched:#7A5A00; --sched-bg:#FFF3C4;
@@ -62,13 +62,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* type */
 h1{font:800 34px/1 var(--display);letter-spacing:-.025em;margin:0}
-/* Today date masthead (Noor, Dec 10 2026): designer stack, never an
+/* Today date masthead (, Dec 10 2026): designer stack, never an
    awkward wrap — letterspaced uppercase weekday eyebrow with a short
    signal-red rule, over a large month + lighter day number. */
-/* One optical left grid (Noor, Dec 10 2026): the big month letter's
+/* One optical left grid (, Dec 10 2026): the big month letter's
    glyph side-bearing insets its ink ~2px, so rule + sub-line sit at
    2px to line up with the D. Lines pulled a little closer so weekday,
-   month and sub-line read as one block (Noor, Dec 10 2026). */
+   month and sub-line read as one block (, Dec 10 2026). */
 .dateline{margin-top:2px}
 .dateline .dow{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--soft)}
 .dateline .dow::before{content:"";width:24px;height:2px;margin-left:2px;border-radius:2px;background:var(--signal);flex:none}
@@ -83,40 +83,40 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 /* platform marks */
 .pf{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
 .pf i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
-/* Small marks echo each logo's shape (Noor, Dec 10 2026): YouTube red
+/* Small marks echo each logo's shape (, Dec 10 2026): YouTube red
    play triangle, Instagram rounded-square gradient, TikTok cyan-green
    #25F4EE diamond with pink offset accent, Facebook blue circle. */
-/* Rounded corners (Noor, Dec 10 2026): SVG play triangle with round
+/* Rounded corners (, Dec 10 2026): SVG play triangle with round
    line joins instead of the sharp clip-path triangle. */
 .pf-youtube i{width:10px;height:10px;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.9 1.3 8.7 5 1.9 8.7Z' fill='%23FF0000' stroke='%23FF0000' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .pf-instagram i{background:linear-gradient(45deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF);border-radius:3px}
 .pf-tiktok i{background:#25F4EE;transform:rotate(45deg);width:8px;height:8px;box-shadow:1px 1px 0 rgba(254,44,85,.85)}
 .pf-facebook i{background:#1877F2;border-radius:50%} .pf-pinterest i{background:#E60023;border-radius:50%}
-/* Follower cards: small actual platform logos (Noor, Dec 10 2026) instead
+/* Follower cards: small actual platform logos (, Dec 10 2026) instead
    of the shape marks above, which stay elsewhere. */
 .pf .plogo{width:16px;height:16px;flex:none;display:block;overflow:visible}
 
 /* the rundown: today's running order with a live "now" line.
-   Breathing room (Noor, Dec 10 2026): airier rows, still scannable. */
+   Breathing room (, Dec 10 2026): airier rows, still scannable. */
 .rundown{position:relative;margin-top:22px;padding-left:76px}
 .rundown::before{content:"";position:absolute;left:62px;top:6px;bottom:6px;width:2px;background:var(--line);border-radius:2px}
 .slot{position:relative;padding:16px 0 20px}
 .slot .t{position:absolute;left:-76px;top:15px;width:56px;text-align:right;font:700 15px/1.25 var(--display);font-variant-numeric:tabular-nums}
 .slot .t small{display:block;margin-top:2px;font:500 11px var(--body);color:var(--faint)}
-/* Dot centred exactly on the timeline (Noor, Dec 10 2026): line centre
+/* Dot centred exactly on the timeline (, Dec 10 2026): line centre
    is 63px (left:62px + 2px/2), slot starts at 76px, so a 12px dot at
    left:-19px centres at 63px — same geometry as the red Now dot.
    box-sizing must be explicit: *{box-sizing} does not reach ::before,
    which made the old 10px+2px-border dot 14px wide and 2px off-line. */
 .slot::before{content:"";box-sizing:border-box;position:absolute;left:-19px;top:19px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
-/* Dot colour = status (Noor, Dec 10 2026): posted green, scheduled
+/* Dot colour = status (, Dec 10 2026): posted green, scheduled
    yellow, matching the pills; next-up keeps its ink ring; problem red */
 .slot.posted::before{background:var(--ok);border-color:var(--ok)}
 .slot.scheduled::before{background:#F2C230;border-color:#D9A400}
 .slot.next::before{border-color:var(--ink)}
 .slot.problem::before{background:var(--signal);border-color:var(--signal)}
 .slot .title{font-weight:600;line-height:1.4}
-/* Status pill sits beside the title (Noor, Dec 10 2026), not after the
+/* Status pill sits beside the title (, Dec 10 2026), not after the
    platform pills; title wraps, pill never overlaps or leaves the screen. */
 .slot .titlerow{display:flex;align-items:center;gap:10px}
 .slot .titlerow .title{min-width:0;overflow-wrap:anywhere}
@@ -125,10 +125,10 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot.past:not(.posted):not(.problem){opacity:.7}
 .state{font-size:13px;font-weight:600}
 .s-posted,.s-upcoming,.s-scheduled,.s-posting{color:var(--soft)} .s-failed,.s-missing{color:var(--signal)} .s-unknown{color:var(--faint)}
-/* Today status = pill background only (Noor, Dec 10 2026): posted green
+/* Today status = pill background only (, Dec 10 2026): posted green
    for the done/winning feel, scheduled yellow — same as Week pills.
    Scoped to .slot so Week card text ("Posted everywhere") stays plain. */
-/* Very light outline around status pills (Noor, Dec 10 2026): 1px border
+/* Very light outline around status pills (, Dec 10 2026): 1px border
    in a slightly deeper shade of the pill's own colour. */
 .slot .state{font-size:12px;padding:2px 8px;border:1px solid transparent;border-radius:999px;line-height:1.35}
 .slot .state.s-posted{background:var(--posted-bg);color:var(--posted-ink);border-color:color-mix(in srgb,var(--posted-ink) 30%,transparent)}
@@ -146,14 +146,14 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .attention b{color:var(--signal)}
 .attention p{margin:6px 0 0;font-size:14px}
 .empty{color:var(--soft);padding:6px 0}
-/* 4 cards must fit phone width (Noor, Dec 10 2026): minmax(0,1fr) stops
+/* 4 cards must fit phone width (, Dec 10 2026): minmax(0,1fr) stops
    the nowrap platform name forcing columns wider than the screen. */
 .trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:100%}
 .trio > *{min-width:0;overflow:hidden}
 .trio .pf{max-width:100%;min-width:0;font-size:12px;gap:4px}
 .trio .pf .plogo{width:14px;height:14px}
 .trio .flabel{display:block;color:var(--faint);font-size:12px;margin-top:2px}
-/* Phone: keep 4 in one row (Noor, Dec 10 2026 — not 2x2, horizontal
+/* Phone: keep 4 in one row (, Dec 10 2026 — not 2x2, horizontal
    broke: Instagram logo pushed out of the box by the bigger number).
    Back to vertical: logo top, number below, tiny down chevron under the
    number to show there's more below. Name/"followers" hidden. */
@@ -174,7 +174,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .trio .t-youtube{--pc:var(--yt);--brand:#FF0000} .trio .t-instagram{--pc:var(--ig);--brand:#D62976} .trio .t-tiktok{--pc:var(--tt);--brand:#25F4EE} .trio .t-facebook{--pc:var(--fb);--brand:#1877F2}
 .trio .num{font-size:23px;display:block;margin-top:4px}
 .trio .off{color:var(--faint);font-size:13px;margin-top:8px;display:block}
-/* Thin share bar (Noor, Dec 10 2026): half the old thickness */
+/* Thin share bar (, Dec 10 2026): half the old thickness */
 .share{display:flex;height:5px;border-radius:3px;overflow:hidden;margin:14px 0 8px;background:var(--line)}
 .share i{display:block;height:100%}
 .legend{display:flex;gap:14px;flex-wrap:wrap}
@@ -200,7 +200,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .wk .title{font-weight:600}
 .wk .row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
 /* Settings > Accounts: long platform error text must wrap inside the
-   card, never spill past its right edge (Noor, Dec 10 2026). */
+   card, never spill past its right edge (, Dec 10 2026). */
 .acctrow{max-width:100%;min-width:0}
 .acctrow .pf{flex:none}
 .acctstatus{flex:1 1 auto;min-width:0;max-width:100%;text-align:right;overflow-wrap:anywhere;word-break:break-word}
@@ -259,7 +259,7 @@ a.pill{text-decoration:none}
 .savestat.ok{color:var(--ok);font-weight:600}
 .savestat.bad{color:var(--signal);font-weight:600}
 
-/* week card redesign (Noor, Dec 10 2026): card tap does not open the
+/* week card redesign (, Dec 10 2026): card tap does not open the
    editor; caption See more -> Edit; date label top-right changes the
    date, a platform pill changes that platform's time only */
 .wcard{cursor:default}
@@ -278,7 +278,7 @@ a.pill{text-decoration:none}
 .ndetailfoot .nsave[hidden]{display:none}
 .ndetailfoot .ncancel{flex:1;min-height:48px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
 
-/* phone-first (Noor): ~390px, no horizontal overflow, easy tap targets */
+/* phone-first (): ~390px, no horizontal overflow, easy tap targets */
 .pill{display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box}
 a.pill-link{min-height:38px;padding:6px 11px}
 .wcard .title,.capprev,.wdetail .fullcap{overflow-wrap:anywhere}
@@ -290,7 +290,7 @@ a.pill-link{min-height:38px;padding:6px 11px}
 }
 /* ID chip must stay inside the thumbnail column: PT-2026-001 at the old
    size was wider than the 64px column and, being nowrap, spilled right
-   into the YouTube/Instagram/TikTok pills (Noor, Dec 10). */
+   into the YouTube/Instagram/TikTok pills (, Dec 10). */
 .wcard>*{min-width:0}
 .wthumbcol{min-width:0}
 .wid{margin-top:5px;text-align:center;max-width:100%}
@@ -298,7 +298,7 @@ a.pill-link{min-height:38px;padding:6px 11px}
 .pills{min-width:0}
 .pill{max-width:100%;overflow-wrap:anywhere}
 @media (max-width:480px){.wcard .idchip{font-size:9px;padding:2px 4px}}
-/* Spacing pass (Noor screenshot Dec 10): pills were stacked squeezed
+/* Spacing pass (screenshot Dec 10): pills were stacked squeezed
    against the thumbnail with empty space right, ID pill overlapped the
    Instagram pill. ID is now a full-width strip under the thumbnail,
    pills are slimmer so two sit side by side, gaps are even. */
@@ -314,7 +314,7 @@ a.pill-link{min-height:34px;padding:5px 10px}
   .wid .idchip{font-size:8.5px}
 }
 
-/* Seamless caption (Noor, Dec 10): See more expands the SAME caption
+/* Seamless caption (, Dec 10): See more expands the SAME caption
    downward in place -- same spot, same type, no separate boxed section.
    Edit keeps that exact look: borderless, transparent, only a faint
    tint + underline while focused. Preview/full/edit share one type style
@@ -333,7 +333,7 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard.cap-anim{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.capedit{transition:none}}
 
-/* Video popup player (Noor, Dec 10): tap thumbnail/play -> video pops up
+/* Video popup player (, Dec 10): tap thumbnail/play -> video pops up
    in the middle of the screen and plays, caption underneath so he can
    match the two and edit the caption right there. */
 .wthumb-btn{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -357,14 +357,14 @@ a.pill-link{min-height:34px;padding:5px 10px}
 @media (prefers-reduced-motion:reduce){.wthumb-btn:active{transform:none}}
 
 /* comments */
-/* Segmented filter controls (Noor, Dec 10 2026): on laptop the Stories
+/* Segmented filter controls (, Dec 10 2026): on laptop the Stories
    All/YouTube/TikTok/Instagram/Facebook control stretched the full
    column with empty gaps inside every segment. Keep the control
    compact and left-aligned with equal segments sized to the labels;
    the selected segment keeps its raised surface pill. Same treatment
    for the identical Comments platform filter and the Week
    Posted/Scheduled/Library control. On phone the bar is full-width
-   but segments are a strict equal-column grid (Noor, Dec 10 2026:
+   but segments are a strict equal-column grid (, Dec 10 2026:
    buttons looked unevenly spaced / unchanged on phone) with a
    slightly smaller centred label so Instagram/Facebook fit whole,
    no ellipsis and no sideways scroll. */
@@ -375,26 +375,26 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
 @media (max-width:480px){.chips,.weekchips{max-width:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;overflow:hidden}.chip{padding:9px 1px;font-size:clamp(10.5px,3vw,12px);letter-spacing:-.2px;text-align:center;text-overflow:clip}.weekchips .chip{padding:9px 2px;font-size:12.5px}.weekchips .chip::before{margin-right:4px}}
 .weekchips .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
-/* Week filter dot colour = status (Noor, Dec 10 2026): Posted green,
+/* Week filter dot colour = status (, Dec 10 2026): Posted green,
    Scheduled yellow, Library grey (the faint default above). */
 .weekchips .chip-posted::before{background:var(--ok)}
 .weekchips .chip-scheduled::before{background:#F2C230;box-shadow:inset 0 0 0 1px #D9A400}
-/* Week card platform rows compact (Noor, Dec 10 2026): little platform
+/* Week card platform rows compact (, Dec 10 2026): little platform
    mark + time + status icon instead of "YouTube 7:15 AM · posted" text.
-   Posted = white tick in a dark green circle (Noor chose this version
+   Posted = white tick in a dark green circle (chose this version
    Dec 10); scheduled = yellow clock circle, library = grey dash circle,
    failed/warning = ! in a red/orange circle. Two per line on phone,
    four in one row on wider screens, so cards take less vertical space.
    Full platform/time/status stays in each cell's aria-label + title. */
 .wcard .pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
-/* Balanced pill spacing (Noor, Dec 10 2026): with the pencil gone the
+/* Balanced pill spacing (, Dec 10 2026): with the pencil gone the
    contents sat left with empty space on the right. Spread them evenly
    across the full pill — mark at the left inset, time centred, status
    at the right inset, equal padding both sides. */
 .wcard .pill{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:36px;padding:5px 12px;border-radius:999px;white-space:nowrap;overflow:visible}
 .wcard a.pill-link{min-height:36px;padding:5px 12px}
 .wcard .pill .pf{gap:0;flex:none}
-/* Time underlined (Noor, Dec 10 2026): a line under the time, e.g.
+/* Time underlined (, Dec 10 2026): a line under the time, e.g.
    7:15 AM, so the pill reads like a table row. Underline sits under
    the time text only; balanced spacing above is unchanged. */
 .wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;flex:1 1 auto;min-width:0;text-align:center;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
@@ -405,9 +405,9 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard .pstat.st-library{background:var(--faint)}
 .wcard .pstat.st-failed{background:#C0392B}
 .wcard .pstat.st-warn{background:#E67E22}
-/* Tap a scheduled/library/failed time to change it right there (Noor,
+/* Tap a scheduled/library/failed time to change it right there (,
    Dec 10 2026): cell is a button opening the single-platform time
-   editor. No pencil icon (Noor, Dec 10 2026: don't need it). Posted
+   editor. No pencil icon (, Dec 10 2026: don't need it). Posted
    cells stay links. Facebook edits the Instagram/Meta time (mirror). */
 .wcard button.pill{font:inherit;color:inherit;cursor:pointer;text-align:left;width:100%}
 .wcard button.pill:hover{filter:brightness(.98)}
@@ -417,7 +417,7 @@ a.pill-link{min-height:34px;padding:5px 10px}
   .wcard .pill{padding:5px 11px;gap:5px}
   .wcard a.pill-link{padding:5px 11px}
 }
-/* Laptop pill fit (Noor, Dec 10 2026): four pills share the card width,
+/* Laptop pill fit (, Dec 10 2026): four pills share the card width,
    so each is far narrower than on phone (two per line). The old padding
    + gaps left too little room and the centred time spilled under the
    status circle, overlapping the M in AM. Laptop only: tighter insets
@@ -429,7 +429,7 @@ a.pill-link{min-height:34px;padding:5px 10px}
   .wcard .pill .ptime{font-size:11px;flex:1 1 auto;min-width:max-content}
   .wcard .pstat{width:16px;height:16px}
 }
-/* Comment thread (Noor, Dec 10 2026): NO dots and NO extra line down
+/* Comment thread (, Dec 10 2026): NO dots and NO extra line down
    the left of the card. The round profile avatars themselves are
    connected R -> P -> R by a soft thread through their centres.
    First comment flush; replies indented just 12px inside, behind
@@ -495,7 +495,7 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 @media (prefers-reduced-motion: reduce){ .refresh.busy svg{animation:none} }
 
 /* follower growth graph (tap a follower card) */
-/* Very light coloured outline around follower cards (Noor, Dec 10 2026):
+/* Very light coloured outline around follower cards (, Dec 10 2026):
    faint brand tint at rest, full brand colour when its graph is open. */
 .trio > button{min-width:0;overflow:hidden;padding:12px 10px 11px;border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative;transition:border-color .2s ease,box-shadow .2s ease}
 .trio > button .numrow{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;min-height:31px}
@@ -506,7 +506,7 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .trio > button[aria-expanded="true"] .chev{transform:rotate(180deg)}
 @media (prefers-reduced-motion: reduce){.trio > button .chev{transition:none}}
 .trio > button[aria-expanded="true"]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
-/* TikTok card outline grey (Noor, Dec 10 2026): the cyan tint was not
+/* TikTok card outline grey (, Dec 10 2026): the cyan tint was not
    visible, so a plain grey outline instead — light grey in light mode,
    medium grey in dark, stronger grey when its graph is open. */
 .trio > button.t-tiktok{border-color:#C3C9D4}
@@ -591,7 +591,7 @@ html.notif-lock,body.notif-lock{overflow:hidden}
 <main id="lock">
   <svg class="mark" style="width:52px;height:52px"><use href="#eye"/></svg>
   <h1>Post HQ</h1>
-  <div class="sub">Your People Tells posts, numbers and comments.</div>
+  <div class="sub">Your posts, numbers and comments.</div>
   <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
   <label class="check"><input id="remember" type="checkbox" checked> Keep me signed in on this phone</label>
   <div class="err" id="pwErr" role="alert"></div>
@@ -602,7 +602,7 @@ html.notif-lock,body.notif-lock{overflow:hidden}
   <div class="wrap">
     <header class="top">
       <svg class="mark"><use href="#eye"/></svg>
-      <div class="who"><select id="brand" class="hidden" aria-label="Channel"></select><b id="brandName">People Tells</b><span id="updated"></span></div>
+      <div class="who"><select id="brand" class="hidden" aria-label="Channel"></select><b id="brandName">My Channel</b><span id="updated"></span></div>
       <button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="badge hidden" id="bellBadge"></span></button>
       <button class="refresh" id="refreshBtn" aria-label="Refresh numbers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     </header>
@@ -619,7 +619,7 @@ html.notif-lock,body.notif-lock{overflow:hidden}
 
 <script>
 const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram", facebook:"Facebook"};
-// Platform order everywhere (Noor, Dec 10 2026): TikTok between YouTube and Instagram.
+// Platform order everywhere (, Dec 10 2026): TikTok between YouTube and Instagram.
 // Facebook added Dec 10 2026 for display/stats only (Option A): it posts via
 // the Meta/Instagram share, so schedule status logic stays on SCHED_ORDER and
 // nothing ever writes a platforms.facebook entry into schedule.json. The
@@ -653,7 +653,7 @@ const longDate = iso => new Date(iso).toLocaleDateString("en-US", {weekday:"long
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 1 ? "just now" : m < 60 ? m+" min ago" : m < 1440 ? Math.round(m/60)+" h ago" : Math.round(m/1440)+" d ago"; };
 const pf = p => `<span class="pf pf-${p}"><i></i>${P[p]}</span>`;
 // Follower-card logos: inline SVG brand glyphs drawn in code, no external
-// images (Noor, Dec 10 2026). TikTok note takes var(--ink) so it flips
+// images (, Dec 10 2026). TikTok note takes var(--ink) so it flips
 // black/white with the theme; cyan/pink offsets sit behind it.
 let _igGradN = 0;
 const PLOGO = {
@@ -668,12 +668,12 @@ const norm = s => (s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,
 
 // ---------- master schedule (schedule.json in the repo; Post HQ is the boss) ----------
 // Videos ARE pre-scheduled inside YouTube, Meta Business Suite and TikTok by
-// Noor's laptop script, run once before the week starts (and again after any
+// laptop script, run once before the week starts (and again after any
 // Post HQ edit). The laptop does not need to stay awake for posts to go live.
 // This file is the one master plan the script applies. See SCHEDULE.md.
 let SCHED = null, SCHED_STATE = "loading", SCHED_ENCRYPTED = false, SCHED_MIGRATING = false;
 let PENDING_RENDER = false;
-// Schedule privacy (Noor, Dec 10 2026): the master schedule used to be
+// Schedule privacy (, Dec 10 2026): the master schedule used to be
 // schedule.json in plaintext in this PUBLIC repo — anyone finding the repo
 // could read upcoming titles, captions, first comments and post times.
 // The full document now lives encrypted in schedule.enc (same password
@@ -753,7 +753,7 @@ async function loadSchedule(){
   updateBell();
   if (DATA) render();
   // One-time migration: plaintext master found + key saved -> encrypt it
-  // and redact schedule.json without Noor doing anything extra.
+  // and redact schedule.json without doing anything extra.
   if (SCHED && !SCHED_ENCRYPTED && PASSWORD && store.get("phq_token") && !SCHED_MIGRATING){
     SCHED_MIGRATING = true;
     updateScheduleDoc(() => {}, "Post HQ: encrypt master schedule")
@@ -783,7 +783,7 @@ function warnBanner(){
 const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
 
 // ---------- broadcast announcements (notifications.json — the send sheet) ----------
-// Noor (or, later, the Post HQ server) adds an announcement to
+// adds an announcement to
 // notifications.json in the repo; every user's app reads it into the bell.
 // Read/cleared for announcements is per-user only (localStorage + the
 // encrypted vault behind that user's password), so one user deleting an
@@ -791,7 +791,7 @@ const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="
 let BROADCAST = [];
 async function loadAnnouncements(){
   try {
-    const r = await fetch("notifications.json?t=" + Date.now(), {cache:"no-store"});
+    const r = {ok:false}; // announcements are private now (encrypted schedule only); public sheet is intentionally not read
     if (!r.ok){ BROADCAST = []; }
     else {
       const doc = await r.json();
@@ -809,7 +809,7 @@ async function loadAnnouncements(){
 // Broadcast read/cleared used to live ONLY in localStorage. On iPhone that
 // is a different store in Safari vs the home-screen app, and clearing
 // history/website data wipes it — so the two announcements came back
-// unread after refresh + sign-in again (Noor, Dec 10). State now lives in
+// unread after refresh + sign-in again (, Dec 10). State now lives in
 // three places, union-merged so it can never un-read or resurrect:
 // in-memory (survives blocked storage for the session), localStorage
 // (this browser/app), and the encrypted vault behind the Post HQ
@@ -1130,15 +1130,15 @@ async function saveCaptionEdit(id){
     `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
   if (ok){ WEEK_EDIT = null; delete WEEK_DRAFTS[id]; renderCardAnimated(id); }
 }
-// ---------- video popup player (Noor, Dec 10 2026) ----------
+// ---------- video popup player (, Dec 10 2026) ----------
 // Tap the thumbnail/play button: the video pops up in the middle of the
-// screen and plays, caption underneath, so Noor can match video to
+// screen and plays, caption underneath, so can match video to
 // caption and edit the caption right there.
 // Playable source, in order:
 //  1. a direct video_url/file_url on the row, if one is ever stored;
 //  2. posted videos: YouTube embed (ID from the row / known links);
 //  3. scheduled/Library videos: the actual MP4 from the PRIVATE
-//     people-tells-library repo, fetched with Noor's own GitHub key
+//     private library repo, fetched with own GitHub key
 //     (already in the app for schedule saves) via the Contents API,
 //     played from a blob URL, cached for the session. A scheduled
 //     YouTube video is private until it publishes, so its embed will
@@ -1308,7 +1308,7 @@ async function openPlayer(id){
     stage().innerHTML = poster(e.message || "The video could not be loaded.");
   }
 }
-// Date/time sheet, split (Noor, Dec 10 2026): a platform pill opens a
+// Date/time sheet, split (, Dec 10 2026): a platform pill opens a
 // TIME-only picker for that platform (date untouched); the date label at
 // the card's top-right opens a DATE-only picker for the whole video
 // (every platform keeps its own time). Full-screen with sticky Back
@@ -1334,7 +1334,7 @@ function openCalSheet(id, focusPlatform){
   // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
   // no fake platforms.facebook entry is ever created.
   const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
-  // Tapping a platform pill edits ONLY that platform's TIME (Noor,
+  // Tapping a platform pill edits ONLY that platform's TIME (,
   // Dec 10): YouTube pill -> YouTube time picker only, no date shown.
   // The date label (no platform) edits ONLY the video's date.
   const single = focusP && SCHED_ORDER.includes(focusP) ? focusP : null;
@@ -1382,7 +1382,7 @@ function openCalSheet(id, focusPlatform){
   $("#calCancel").onclick = closeCalSheet;
   $("#calSave").onclick = () => saveCalTimes(id, single);
   // Save changes appears only after the time/date actually changes
-  // (Noor, Dec 10): hidden before, and hidden again if reverted.
+  // (, Dec 10): hidden before, and hidden again if reverted.
   const calInputs = [document.getElementById(single ? `caltime-${id}-${single}` : `caldate-${id}`)].filter(Boolean);
   const calOriginal = calInputs.map(el => el.value);
   const syncCalSave = () => {
@@ -1664,8 +1664,8 @@ function stories(){
   return list.sort((a,b) => (b.at||"").localeCompare(a.at||""));
 }
 function shareBar(parts){
-  // Bar segments match the platform icon colours (Noor, Dec 10 2026):
-  // YouTube red, Instagram solid pink (Noor: no gradient in the bar),
+  // Bar segments match the platform icon colours (, Dec 10 2026):
+  // YouTube red, Instagram solid pink (: no gradient in the bar),
   // TikTok cyan-green, Facebook blue. Scoped here so --yt/--ig/--tt
   // (follower graph lines, card tints) and the IG logo/mark gradients stay.
   const BAR = {youtube:"#FF0000", instagram:"#D62976", tiktok:"#25F4EE", facebook:"#1877F2"};
@@ -1675,7 +1675,7 @@ function shareBar(parts){
 }
 
 // ---------- follower growth history ----------
-// Noor (Dec 10 2026): tap a follower card, see a graph of the count over
+// : tap a follower card, see a graph of the count over
 // time. History is shared in schedule.json (follower_history) so every
 // device sees the same graph; this device also keeps a local copy and
 // merges the two. The laptop scheduler carries the field forward on sync.
@@ -1753,7 +1753,7 @@ async function fhSyncShared(){
   } catch(e){} finally { FH_SYNCING = false; }
 }
 function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(true); }
-// Time ranges for the graph (Noor, Dec 10 2026). Default 7D; the choice is
+// Time ranges for the graph (, Dec 10 2026). Default 7D; the choice is
 // remembered on this device. Ranges anchor to the latest recorded point,
 // so a stale count still shows its last 24h/7d of data instead of blank.
 const FRANGES = [["24h","24H",864e5,"in 24 hours"],["7d","7D",7*864e5,"in 7 days"],["30d","30D",30*864e5,"in 30 days"],["all","All",Infinity,"all time"]];
@@ -1971,7 +1971,7 @@ function weekChips(counts){ return `<div class="chips weekchips">${[["posted","P
 
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
-// ONE shared status logic for Today and Week (Noor, Dec 10 2026 — the two
+// ONE shared status logic for Today and Week (, Dec 10 2026 — the two
 // tabs disagreed: Today mapped everything non-posted to "Scheduled", Week
 // used clock truth). Statuses: posted | scheduled | queued (not scheduled
 // yet) | warning (needs a check) | failed | missing.
@@ -1999,7 +1999,7 @@ function effStatus(v, p, nowMs){
   return "queued";
 }
 const isProblemStatus = st => st === "failed" || st === "missing" || st === "warning";
-// A slot needs Noor when it failed/went missing/needs a check, or its
+// A slot needs when it failed/went missing/needs a check, or its
 // time passed while still only queued (never actually scheduled).
 function isProblem(s){
   if (s.status === "failed" || s.status === "missing") return true;
@@ -2028,11 +2028,11 @@ function videoStateLabel(v){
 const KNOWN_VIDEO_LINKS = {
   "she begged him to open up": {
     youtube:"https://youtube.com/shorts/xTq72OUz1NY",
-    instagram:"https://www.instagram.com/people_tells/reel/DgvthjkzK_i/",
+    instagram:"https://www.instagram.com/the account/reel/DgvthjkzK_i/",
     tiktok:"https://www.tiktok.com/@people.tells/video/7717448094647995649"},
   "like a brother": {
     youtube:"https://youtube.com/shorts/to31XhUiTT4",
-    instagram:"https://www.instagram.com/people_tells/reel/Dgua_Fdzyxc/",
+    instagram:"https://www.instagram.com/the account/reel/Dgua_Fdzyxc/",
     tiktok:"https://www.tiktok.com/@people.tells/video/7717409107266899221"}
 };
 function liveStory(v){ if (!DATA) return null; return stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id) || null; }
@@ -2121,7 +2121,7 @@ function viewWeek(){
     const cap = v.caption || "";
     const preview = capPreview(cap);
     const hasMore = !allPosted || !!v.first_comment || cap.replace(/\s+/g," ").trim().length > 140 || /\n/.test(cap.trim());
-    // Card tap does NOT open the editor (Noor rarely changes the schedule):
+    // Card tap does NOT open the editor (rarely changes the schedule):
     // pills link out / edit their own time, See more expands the caption,
     // Edit is inside that, and the date label at the top-right edits the date.
     h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
@@ -2277,7 +2277,7 @@ function viewComments(){
 
 function viewSettings(){
   const repo = repoInfo(), tok = store.get("phq_token") || "", b = brand();
-  // Keys are never shown raw in Settings (Noor, Dec 10 2026): masked
+  // Keys are never shown raw in Settings (, Dec 10 2026): masked
   // dots + last 4 only, so a screenshot/screen-share can't leak them.
   const maskKey = v => v ? "••••••••" + esc(String(v).slice(-4)) : "";
   const tokInfo = tok ? `Saved key: ${maskKey(tok)}${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
@@ -2466,7 +2466,7 @@ function go(t){ TAB = t; render(true); window.scrollTo(0,0); }
 function setC(p){ CFILTER = p; render(true); }
 
 // ---------- auto-refresh: DISABLED (Dec 10 2026) ----------
-// Noor reported the app slowed and Week/Settings clicks stopped responding
+// reported the app slowed and Week/Settings clicks stopped responding
 // after auto-refresh went live, and agreed to pause it. Cause: quiet runs
 // suppressed render() for the ~1 minute each run took, so nav taps changed
 // TAB but the view never re-rendered -- clicks looked dead half the time.

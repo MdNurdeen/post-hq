@@ -1,6 +1,6 @@
 # Post HQ
 
-Your phone dashboard for People Tells (and later your other channels): what posted today, what's next, views, likes, comments, and a Refresh button.
+Your private phone dashboard for your channels: what posted today, what's next, views, likes, comments, and a Refresh button.
 
 - **Phone app**: `index.html`, hosted free on GitHub Pages.
 - **Numbers**: `fetch/fetch_stats.py`, run free by GitHub Actions every hour and when you tap Refresh. It only *reads* from YouTube, Instagram, Facebook and TikTok.
@@ -20,10 +20,10 @@ Repo → Settings → Secrets and variables → Actions → New repository secre
 | `DASHBOARD_PASSWORD` | The password you'll type on your phone. |
 | `YT_API_KEY` | Google Cloud → APIs & Services → enable **YouTube Data API v3** → Credentials → Create **API key**. |
 | `IG_TOKEN_PEOPLE_TELLS` | Instagram long-lived token (Meta app, *Instagram API with Instagram Login*, scope `instagram_business_basic`). Business or Creator account. |
-| `FB_PAGE_TOKEN_PEOPLE_TELLS` | Facebook Page access token for the People Tells Page (Meta app, scopes `pages_show_list`, `pages_read_engagement`). Page ID lives in `config.json` → `facebook.page_id`. |
+| `FB_PAGE_TOKEN_PEOPLE_TELLS` | Facebook Page access token (Meta app, scopes `pages_show_list`, `pages_read_engagement`). Account IDs are private Actions secrets (`BRAND_NAME`, `YT_CHANNEL_ID`, `IG_USER_ID`, `IG_USERNAME`, `FB_PAGE_ID`), never committed to this public repo. |
 | `GH_SECRETS_TOKEN` | Lets the job renew the Instagram token by itself every week. Fine-grained GitHub token, this repo only, permission **Secrets: Read and write**. |
 
-Then put the People Tells **YouTube channel ID** (starts with `UC`, from YouTube Studio → Settings → Channel → Advanced) into `config.json` → `youtube.channel_id`.
+Add the account identifiers as Actions secrets (see above). `config.json` in this repo is a blank template only.
 
 ### 3. First run
 Repo → Actions → **refresh** → Run workflow. After about a minute, open the page and enter your password.
@@ -50,7 +50,7 @@ python3 -m http.server 8000   # open http://localhost:8000, password: demo
 
 Schedules a week of videos using each site's own scheduler (YouTube Studio, Meta Business Suite for Instagram, TikTok Studio), in its own Chrome window at a human pace. Once scheduled, the platforms post by themselves, so the Mac can be off. Afterwards it sends the week to Post HQ, so the phone app shows "next up" and flags anything that failed.
 
-1. **Once:** double-click `Install Scheduler.command`, then sign in to YouTube (People Tells account), Meta Business Suite and TikTok in the window that opens.
+1. **Once:** double-click `Install Scheduler.command`, then sign in to YouTube (your channel account), Meta Business Suite and TikTok in the window that opens.
 2. **Each week:** `python3 scheduler/schedule_week.py new` makes `weeks/<next Monday>/schedule.csv`. Put the videos in that folder and fill one row per video:
 
 | column | what |
