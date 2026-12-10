@@ -829,10 +829,6 @@ function viewSettings(){
     <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
   </div>`}
   <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render()">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
-  <h2>Master schedule</h2><div class="panel">
-    <div class="small">Post HQ holds one master schedule in <b>schedule.json</b> in your post-hq repo. The Week tab edits it; the laptop script pre-schedules the week inside YouTube, Meta Business Suite and TikTok in one run, then the laptop can stay off. After an edit here, run the script once to apply it. Each video has a private ID (like PT-2026-001) shown in Week, Stories and Comments so you can track the same video everywhere.</div>
-    <div class="btns"><button class="btn quiet" onclick="go('week')">Open Week</button>${repo ? `<a class="btn quiet" href="https://github.com/${esc(repo)}/blob/main/SCHEDULE.md" target="_blank" rel="noopener">Schedule format</a>` : ""}</div>
-  </div>
   <h2>On this phone</h2><div class="panel">
     <div class="small">To open Post HQ like an app: in Safari tap Share, then Add to Home Screen.</div>
     <div class="btns"><button class="btn quiet" onclick="store.del('phq_pw');location.reload()">Lock Post HQ</button></div>
