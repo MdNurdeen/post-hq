@@ -1,0 +1,2497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="Post HQ">
+<meta name="theme-color" content="#EEF0F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10152A" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Post HQ</title>
+<style>
+:root{
+  --bg:#EEF0F3; --surface:#FFFFFF; --ink:#18203A; --soft:#5E667C; --faint:#98A0B3; --line:#DCE0E7;
+  --signal:#E5483F;            /* the red of the signal colour: "now" and anything needing you */
+  --ok:#177A4A; --wait:#5E667C;
+  /* pill backgrounds only: scheduled = soft yellow, posted = soft green, library = grey, failed = red */
+  --sched:#7A5A00; --sched-bg:#FFF3C4;
+  --posted-ink:#1E6B3A; --posted-bg:#E3F3E8;
+  --library-ink:#5E667C; --library-bg:#E9EBF0;
+  --failed-ink:#A3271F; --failed-bg:#FBE3E1;
+  --warn-ink:#9A4A00; --warn-bg:#FDE8D7;
+  --yt:#C4302B; --ig:#B8478F; --tt:#109C9C; --fb:#1877F2;
+  --display:"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --body:"Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#10152A; --surface:#182041; --ink:#E9ECF5; --soft:#A4ABC2; --faint:#6E7693; --line:#2A3358;
+         --ok:#4CC488; --yt:#F0605A; --ig:#E07BC0; --tt:#3FD0CF; --fb:#5B9BFF;
+         --sched:#F5D67A; --sched-bg:#3D3010;
+         --posted-ink:#7ED6A5; --posted-bg:#173D28;
+         --library-ink:#A4ABC2; --library-bg:#2A3358;
+         --failed-ink:#F2A49E; --failed-bg:#47201E;
+         --warn-ink:#F5B97A; --warn-bg:#422A12; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:6px}
+.hidden{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+
+/* header */
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px 12px;margin:0 -16px 14px;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.mark{width:34px;height:34px;flex:none}
+.who{flex:1;min-width:0}
+.who b{font:700 18px/1.1 var(--display);letter-spacing:-.01em;display:block}
+.who span{font-size:13px;color:var(--soft)}
+.who select{font:700 18px/1.1 var(--display);color:var(--ink);background:none;border:0;padding:0;-webkit-appearance:none;appearance:none}
+.refresh{width:42px;height:42px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center}
+.refresh svg{width:20px;height:20px}
+.refresh.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* type */
+h1{font:800 34px/1 var(--display);letter-spacing:-.025em;margin:0}
+/* Today date masthead (, Dec 10 2026): designer stack, never an
+   awkward wrap — letterspaced uppercase weekday eyebrow with a short
+   signal-red rule, over a large month + lighter day number. */
+/* One optical left grid (, Dec 10 2026): the big month letter's
+   glyph side-bearing insets its ink ~2px, so rule + sub-line sit at
+   2px to line up with the D. Lines pulled a little closer so weekday,
+   month and sub-line read as one block (, Dec 10 2026). */
+.dateline{margin-top:2px}
+.dateline .dow{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--soft)}
+.dateline .dow::before{content:"";width:24px;height:2px;margin-left:2px;border-radius:2px;background:var(--signal);flex:none}
+.sub.dsub{margin:6px 0 0 2px}
+.dateline .dmy{display:block;margin-top:5px;font:800 40px/1 var(--display);letter-spacing:-.03em;white-space:nowrap}
+.dateline .dnum{font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums}
+h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
+.sub{color:var(--soft);font-size:14px;margin-top:4px}
+.small{font-size:13px;color:var(--soft)}
+.num{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* platform marks */
+.pf{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
+.pf i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
+/* Small marks echo each logo's shape (, Dec 10 2026): YouTube red
+   play triangle, Instagram rounded-square gradient, TikTok cyan-green
+   #25F4EE diamond with pink offset accent, Facebook blue circle. */
+/* Rounded corners (, Dec 10 2026): SVG play triangle with round
+   line joins instead of the sharp clip-path triangle. */
+.pf-youtube i{width:10px;height:10px;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.9 1.3 8.7 5 1.9 8.7Z' fill='%23FF0000' stroke='%23FF0000' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.pf-instagram i{background:linear-gradient(45deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF);border-radius:3px}
+.pf-tiktok i{background:#25F4EE;transform:rotate(45deg);width:8px;height:8px;box-shadow:1px 1px 0 rgba(254,44,85,.85)}
+.pf-facebook i{background:#1877F2;border-radius:50%} .pf-pinterest i{background:#E60023;border-radius:50%}
+/* Follower cards: small actual platform logos (, Dec 10 2026) instead
+   of the shape marks above, which stay elsewhere. */
+.pf .plogo{width:16px;height:16px;flex:none;display:block;overflow:visible}
+
+/* the rundown: today's running order with a live "now" line.
+   Breathing room (, Dec 10 2026): airier rows, still scannable. */
+.rundown{position:relative;margin-top:22px;padding-left:76px}
+.rundown::before{content:"";position:absolute;left:62px;top:6px;bottom:6px;width:2px;background:var(--line);border-radius:2px}
+.slot{position:relative;padding:16px 0 20px}
+.slot .t{position:absolute;left:-76px;top:15px;width:56px;text-align:right;font:700 15px/1.25 var(--display);font-variant-numeric:tabular-nums}
+.slot .t small{display:block;margin-top:2px;font:500 11px var(--body);color:var(--faint)}
+/* Dot centred exactly on the timeline (, Dec 10 2026): line centre
+   is 63px (left:62px + 2px/2), slot starts at 76px, so a 12px dot at
+   left:-19px centres at 63px — same geometry as the red Now dot.
+   box-sizing must be explicit: *{box-sizing} does not reach ::before,
+   which made the old 10px+2px-border dot 14px wide and 2px off-line. */
+.slot::before{content:"";box-sizing:border-box;position:absolute;left:-19px;top:19px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
+/* Dot colour = status (, Dec 10 2026): posted green, scheduled
+   yellow, matching the pills; next-up keeps its ink ring; problem red */
+.slot.posted::before{background:var(--ok);border-color:var(--ok)}
+.slot.scheduled::before{background:#F2C230;border-color:#D9A400}
+.slot.next::before{border-color:var(--ink)}
+.slot.problem::before{background:var(--signal);border-color:var(--signal)}
+.slot .title{font-weight:600;line-height:1.4}
+/* Status pill sits beside the title (, Dec 10 2026), not after the
+   platform pills; title wraps, pill never overlaps or leaves the screen. */
+.slot .titlerow{display:flex;align-items:center;gap:10px}
+.slot .titlerow .title{min-width:0;overflow-wrap:anywhere}
+.slot .titlerow .state{flex:none;white-space:nowrap}
+.slot .row{display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;margin-top:9px}
+.slot.past:not(.posted):not(.problem){opacity:.7}
+.state{font-size:13px;font-weight:600}
+.s-posted,.s-upcoming,.s-scheduled,.s-posting{color:var(--soft)} .s-failed,.s-missing{color:var(--signal)} .s-unknown{color:var(--faint)}
+/* Today status = pill background only (, Dec 10 2026): posted green
+   for the done/winning feel, scheduled yellow — same as Week pills.
+   Scoped to .slot so Week card text ("Posted everywhere") stays plain. */
+/* Very light outline around status pills (, Dec 10 2026): 1px border
+   in a slightly deeper shade of the pill's own colour. */
+.slot .state{font-size:12px;padding:2px 8px;border:1px solid transparent;border-radius:999px;line-height:1.35}
+.slot .state.s-posted{background:var(--posted-bg);color:var(--posted-ink);border-color:color-mix(in srgb,var(--posted-ink) 30%,transparent)}
+.slot .state.s-scheduled,.slot .state.s-upcoming,.slot .state.s-posting{background:var(--sched-bg);color:var(--sched);border-color:color-mix(in srgb,var(--sched) 32%,transparent)}
+.slot .state.s-failed,.slot .state.s-missing{background:var(--failed-bg);color:var(--failed-ink);border-color:color-mix(in srgb,var(--failed-ink) 30%,transparent)}
+.slot .state.s-unknown{background:var(--library-bg);color:var(--library-ink);border-color:color-mix(in srgb,var(--library-ink) 26%,transparent)}
+.now{position:relative;height:0;margin:10px 0 14px}
+.now::before{content:"";position:absolute;left:-14px;right:0;top:0;height:2px;background:var(--signal)}
+.now span{position:absolute;left:-76px;top:-9px;width:56px;text-align:right;font:700 12px/18px var(--body);color:var(--signal)}
+.now::after{content:"";position:absolute;left:-19px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--signal)}
+
+/* blocks */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 1px 2px rgba(24,32,58,.04),0 8px 24px -12px rgba(24,32,58,.12)}
+.attention{background:var(--surface);border:2px solid var(--signal);border-radius:18px;padding:14px 16px;margin-bottom:16px}
+.attention b{color:var(--signal)}
+.attention p{margin:6px 0 0;font-size:14px}
+.empty{color:var(--soft);padding:6px 0}
+/* 4 cards must fit phone width (, Dec 10 2026): minmax(0,1fr) stops
+   the nowrap platform name forcing columns wider than the screen. */
+.trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:100%}
+.trio > *{min-width:0;overflow:hidden}
+.trio .pf{max-width:100%;min-width:0;font-size:12px;gap:4px}
+.trio .pf .plogo{width:14px;height:14px}
+.trio .flabel{display:block;color:var(--faint);font-size:12px;margin-top:2px}
+/* Phone: keep 4 in one row (, Dec 10 2026 — not 2x2, horizontal
+   broke: Instagram logo pushed out of the box by the bigger number).
+   Back to vertical: logo top, number below, tiny down chevron under the
+   number to show there's more below. Name/"followers" hidden. */
+@media (max-width:480px){
+  .trio{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 10px}
+  div.trio > button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:12px 2px;border-radius:14px;text-align:center;border-color:color-mix(in srgb,var(--brand) 16%,transparent)}
+  .trio .pf{display:flex;flex:none;align-items:center;justify-content:center;font-size:0;line-height:0}
+  .trio .pf .plogo{width:18px;height:18px;flex:none}
+  .trio .num{font-size:19px;font-weight:700;text-align:center;white-space:nowrap}
+  .trio .flabel{display:none}
+  .trio .off{font-size:11px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+  div.trio > button .numrow{display:flex;flex-direction:column;flex:none;align-items:center;justify-content:center;gap:1px;min-height:0;margin-top:0}
+  div.trio > button .chev{display:grid;place-items:center}
+  div.trio > button .chev svg{width:12px;height:12px}
+}
+.trio > div{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface))}
+
+.trio .t-youtube{--pc:var(--yt);--brand:#FF0000} .trio .t-instagram{--pc:var(--ig);--brand:#D62976} .trio .t-tiktok{--pc:var(--tt);--brand:#25F4EE} .trio .t-facebook{--pc:var(--fb);--brand:#1877F2}
+.trio .num{font-size:23px;display:block;margin-top:4px}
+.trio .off{color:var(--faint);font-size:13px;margin-top:8px;display:block}
+/* Thin share bar (, Dec 10 2026): half the old thickness */
+.share{display:flex;height:5px;border-radius:3px;overflow:hidden;margin:14px 0 8px;background:var(--line)}
+.share i{display:block;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+
+/* stories */
+.story{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.story:first-child{border-top:0;padding-top:4px}
+.thumb{width:76px;height:102px;border-radius:14px;background:var(--line) center/cover no-repeat}
+.story .title{font-weight:600;line-height:1.3}
+.story .total{display:flex;align-items:baseline;gap:6px;margin-top:6px}
+.story .total .num{font-size:22px}
+.story .share{height:4px;margin:8px 0 6px}
+.per{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;color:var(--soft);margin-top:4px}
+.per a{text-decoration:none}
+.per .v{font-variant-numeric:tabular-nums}
+
+/* week */
+.day{margin-top:22px}
+.day:first-child{margin-top:4px}
+.day > b{font:700 15px var(--display);display:block;margin-bottom:6px}
+.day > b span{font:500 13px var(--body);color:var(--soft);margin-left:6px}
+.wk{padding:10px 0;border-top:1px solid var(--line)}
+.wk .title{font-weight:600}
+.wk .row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+/* Settings > Accounts: long platform error text must wrap inside the
+   card, never spill past its right edge (, Dec 10 2026). */
+.acctrow{max-width:100%;min-width:0}
+.acctrow .pf{flex:none}
+.acctstatus{flex:1 1 auto;min-width:0;max-width:100%;text-align:right;overflow-wrap:anywhere;word-break:break-word}
+
+
+/* week cards */
+.wcard{display:grid;grid-template-columns:72px 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px;cursor:pointer;text-align:left;width:100%;color:inherit}
+.wthumb{width:72px;height:108px;border-radius:12px;background:var(--line) center/cover no-repeat;position:relative}
+.wthumb::after{content:"▶";position:absolute;inset:auto 6px 6px auto;width:22px;height:22px;border-radius:50%;background:rgba(24,32,58,.85);color:#fff;display:grid;place-items:center;font-size:10px}
+.wcard .title{font-weight:700;line-height:1.25}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.pill{font-size:11px;font-weight:600;padding:3px 8px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,var(--bg));color:var(--soft)}
+.pill.scheduled,.pill.on{background:var(--sched-bg);color:var(--sched);border:1px solid color-mix(in srgb,var(--sched) 32%,transparent)}
+.wdetail{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 18px 18px;padding:2px 14px 14px;margin:-11px 0 12px}
+.wcard.open{border-radius:18px 18px 0 0;margin-bottom:10px}
+.wdetail label{font-size:12px;font-weight:700;color:var(--soft);display:block;margin:12px 0 5px}
+.wdetail textarea,.wdetail input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:inherit;font:inherit;font-size:14px}
+
+
+/* master schedule */
+.idchip{display:inline-block;font:700 10.5px var(--display);letter-spacing:.04em;color:#fff;background:#18203A;border-radius:999px;padding:2px 7px;vertical-align:2px;margin-left:6px;white-space:nowrap}
+@media (prefers-color-scheme: dark){.idchip{background:#8FA8F5;color:#10152A}}
+.wcard.today{border:2px solid #18203A}
+@media (prefers-color-scheme: dark){.wcard.today{border-color:#8FA8F5}}
+.wcard.done{opacity:1;cursor:default}
+.wthumb-empty{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--yt) 22%,var(--surface)),color-mix(in srgb,var(--ig) 18%,var(--surface)))}
+.wthumb-empty span{font:800 34px var(--display);color:var(--ink);opacity:.72}
+a.wthumb-link{display:block;text-decoration:none}
+a.pill{text-decoration:none}
+.pill-link{cursor:pointer;padding:5px 9px}
+.pill-link:hover{text-decoration:underline}
+.wcard .title a{text-decoration:none}
+.wcard .title a:hover{text-decoration:underline}
+.ext{font-size:12px;color:var(--soft);font-weight:600}
+.pill.posted{background:var(--posted-bg);color:var(--posted-ink);border:1px solid color-mix(in srgb,var(--posted-ink) 30%,transparent)}
+.pill.library{background:var(--library-bg);color:var(--library-ink);border:1px solid color-mix(in srgb,var(--library-ink) 26%,transparent)}
+.pill.failed{background:var(--failed-bg);color:var(--failed-ink);border:1px solid color-mix(in srgb,var(--failed-ink) 30%,transparent)}
+.pill.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid color-mix(in srgb,var(--warn-ink) 30%,transparent)}
+.warnbanner{background:#FDF0D5;border:1px solid #E8C87A;color:#6B4700;border-radius:16px;padding:12px 14px;margin:12px 0}
+.warnbanner b{display:block;margin-bottom:4px}
+.warnbanner p{margin:3px 0;font-size:13px}
+@media (prefers-color-scheme: dark){.warnbanner{background:#3A2E12;border-color:#8A6D2F;color:#F3D98B}}
+.platrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.platrow .pf{flex:0 0 auto}
+.platrow input{flex:1 1 180px;min-width:0;max-width:100%}
+.platrow .small{flex:0 0 auto}
+.wdetail{max-width:100%;box-sizing:border-box;overflow:hidden}
+.wdetail textarea,.wdetail input{max-width:100%;min-width:0}
+.wdetail .small{overflow-wrap:anywhere}
+@media (max-width:480px){
+  .platrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+  .platrow input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;font-size:13px;padding:9px 8px;-webkit-appearance:none;appearance:none}
+  .wdetail{padding:12px}
+}
+.savestat{font-size:13px;margin-top:10px;min-height:18px}
+.savestat.ok{color:var(--ok);font-weight:600}
+.savestat.bad{color:var(--signal);font-weight:600}
+
+/* week card redesign (, Dec 10 2026): card tap does not open the
+   editor; caption See more -> Edit; date label top-right changes the
+   date, a platform pill changes that platform's time only */
+.wcard{cursor:default}
+.whead{display:flex;align-items:flex-start;gap:8px}
+.whead .title{flex:1;min-width:0}
+.datebtn{flex:none;min-height:40px;margin:-7px -4px 0 0;padding:6px 4px;border:0;background:none;color:var(--soft);font:600 12.5px var(--body);white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.datebtn:active{transform:scale(.96)}
+.capprev{margin-top:7px;overflow-wrap:anywhere}
+.seemore{display:inline-flex;align-items:center;min-height:40px;margin-top:0;padding:6px 4px;background:none;border:0;color:var(--ink);font:600 13.5px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wdetail .fullcap{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14.5px}
+.btn.small{padding:10px 16px;min-height:44px}
+.calrow{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--surface)}
+.calrow .calwhen{font-size:13px;color:var(--soft);margin:6px 0 10px}
+.calrow input[type=time],.calrow input[type=date]{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
+.ndetailfoot .nsave{flex:1;min-height:48px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ndetailfoot .nsave[hidden]{display:none}
+.ndetailfoot .ncancel{flex:1;min-height:48px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* phone-first (): ~390px, no horizontal overflow, easy tap targets */
+.pill{display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box}
+a.pill-link{min-height:38px;padding:6px 11px}
+.wcard .title,.capprev,.wdetail .fullcap{overflow-wrap:anywhere}
+@media (max-width:480px){
+  .wcard{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:11px}
+  .wthumb{width:64px;height:96px}
+  .wdetail{padding:2px 12px 14px}
+  .ndetailbody{padding:18px 16px 26px}
+}
+/* ID chip must stay inside the thumbnail column: PT-2026-001 at the old
+   size was wider than the 64px column and, being nowrap, spilled right
+   into the YouTube/Instagram/TikTok pills (, Dec 10). */
+.wcard>*{min-width:0}
+.wthumbcol{min-width:0}
+.wid{margin-top:5px;text-align:center;max-width:100%}
+.wcard .idchip{max-width:100%;box-sizing:border-box;margin-left:0;padding:2px 5px;font-size:9.5px;letter-spacing:.02em;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.pills{min-width:0}
+.pill{max-width:100%;overflow-wrap:anywhere}
+@media (max-width:480px){.wcard .idchip{font-size:9px;padding:2px 4px}}
+/* Spacing pass (screenshot Dec 10): pills were stacked squeezed
+   against the thumbnail with empty space right, ID pill overlapped the
+   Instagram pill. ID is now a full-width strip under the thumbnail,
+   pills are slimmer so two sit side by side, gaps are even. */
+.wcard{gap:14px;padding:14px}
+.wid .idchip{display:block;width:100%;text-align:center;font-size:8.5px;letter-spacing:0;padding:3px 2px;white-space:nowrap}
+.pills{gap:6px;margin-top:9px}
+.pill{font-size:11.5px;padding:4px 9px;min-height:30px}
+a.pill-link{min-height:34px;padding:5px 10px}
+.capprev{margin-top:10px;line-height:1.5}
+.seemore{min-height:36px}
+@media (max-width:480px){
+  .wcard{gap:12px;padding:13px}
+  .wid .idchip{font-size:8.5px}
+}
+
+/* Seamless caption (, Dec 10): See more expands the SAME caption
+   downward in place -- same spot, same type, no separate boxed section.
+   Edit keeps that exact look: borderless, transparent, only a faint
+   tint + underline while focused. Preview/full/edit share one type style
+   so nothing jumps. */
+.capwrap{margin-top:10px;min-width:0}
+.capwrap:not(:has(.captext,.capedit,.seemore)){display:none}
+.captext{font-size:13px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}
+.captext.full{white-space:pre-wrap}
+.fclabel{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);margin:13px 0 3px}
+.capmeta{font-size:12px;color:var(--faint);margin-top:11px;overflow-wrap:anywhere;line-height:1.5}
+.capedit{display:block;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:6px;background:transparent;resize:none;overflow:hidden;outline:none;font:400 13px/1.5 var(--body);color:var(--soft);overflow-wrap:anywhere;field-sizing:content;transition:background .15s ease,box-shadow .15s ease}
+.capedit:focus{background:color-mix(in srgb,var(--ink) 4%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 4%,transparent),inset 0 -1px 0 var(--line)}
+.capedit::placeholder{color:var(--faint)}
+.capbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.caphint{margin-top:9px}
+.wcard.cap-anim{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.capedit{transition:none}}
+
+/* Video popup player (, Dec 10): tap thumbnail/play -> video pops up
+   in the middle of the screen and plays, caption underneath so he can
+   match the two and edit the caption right there. */
+.wthumb-btn{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wthumb-btn:active{transform:scale(.97)}
+.wthumb-btn .wthumb{width:100%}
+.vwrap{position:fixed;inset:0;z-index:50;background:rgba(16,21,42,.55);display:flex;align-items:center;justify-content:center;padding:14px;overscroll-behavior:contain}
+.vsheet{background:var(--bg);color:var(--ink);width:min(94vw,430px);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;box-shadow:0 18px 50px rgba(16,21,42,.35)}
+.vhead{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.vhead .vtitle2{flex:1;min-width:0;font:700 16px/1.25 var(--display);overflow-wrap:anywhere}
+.vclose{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:17px;-webkit-tap-highlight-color:transparent}
+.vstage{flex:none;background:#10152A;display:grid;place-items:center}
+.vstage .vframe{width:min(100%,calc(54dvh * 9 / 16));aspect-ratio:9/16;max-height:54dvh}
+.vstage video,.vstage iframe{width:100%;height:100%;display:block;border:0;object-fit:contain;background:#10152A}
+.vstage .vposter{width:min(100%,calc(54dvh * 9 / 16));aspect-ratio:9/16;max-height:54dvh;background:var(--line) center/cover no-repeat;position:relative}
+.vstage .vposter-empty{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--yt) 22%,var(--surface)),color-mix(in srgb,var(--ig) 18%,var(--surface)))}
+.vstage .vposter-empty span{font:800 64px var(--display);color:var(--ink);opacity:.72}
+.vmsg{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(16,21,42,.88);color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.vbody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.vlinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vlinks a{font-size:13px;font-weight:600;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.wthumb-btn:active{transform:none}}
+
+/* comments */
+/* Segmented filter controls (, Dec 10 2026): on laptop the Stories
+   All/YouTube/TikTok/Instagram/Facebook control stretched the full
+   column with empty gaps inside every segment. Keep the control
+   compact and left-aligned with equal segments sized to the labels;
+   the selected segment keeps its raised surface pill. Same treatment
+   for the identical Comments platform filter and the Week
+   Posted/Scheduled/Library control. On phone the bar is full-width
+   but segments are a strict equal-column grid (, Dec 10 2026:
+   buttons looked unevenly spaced / unchanged on phone) with a
+   slightly smaller centred label so Instagram/Facebook fit whole,
+   no ellipsis and no sideways scroll. */
+.chips{display:flex;gap:4px;overflow-x:auto;width:100%;max-width:420px;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.weekchips{max-width:360px}
+.chip{flex:1 1 0;min-width:0;padding:8px 6px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
+@media (max-width:480px){.chips,.weekchips{max-width:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;overflow:hidden}.chip{padding:9px 1px;font-size:clamp(10.5px,3vw,12px);letter-spacing:-.2px;text-align:center;text-overflow:clip}.weekchips .chip{padding:9px 2px;font-size:12.5px}.weekchips .chip::before{margin-right:4px}}
+.weekchips .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
+/* Week filter dot colour = status (, Dec 10 2026): Posted green,
+   Scheduled yellow, Library grey (the faint default above). */
+.weekchips .chip-posted::before{background:var(--ok)}
+.weekchips .chip-scheduled::before{background:#F2C230;box-shadow:inset 0 0 0 1px #D9A400}
+/* Week card platform rows compact (, Dec 10 2026): little platform
+   mark + time + status icon instead of "YouTube 7:15 AM · posted" text.
+   Posted = white tick in a dark green circle (chose this version
+   Dec 10); scheduled = yellow clock circle, library = grey dash circle,
+   failed/warning = ! in a red/orange circle. Two per line on phone,
+   four in one row on wider screens, so cards take less vertical space.
+   Full platform/time/status stays in each cell's aria-label + title. */
+.wcard .pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
+/* Balanced pill spacing (, Dec 10 2026): with the pencil gone the
+   contents sat left with empty space on the right. Spread them evenly
+   across the full pill — mark at the left inset, time centred, status
+   at the right inset, equal padding both sides. */
+.wcard .pill{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:36px;padding:5px 12px;border-radius:999px;white-space:nowrap;overflow:visible}
+.wcard a.pill-link{min-height:36px;padding:5px 12px}
+.wcard .pill .pf{gap:0;flex:none}
+/* Time underlined (, Dec 10 2026): a line under the time, e.g.
+   7:15 AM, so the pill reads like a table row. Underline sits under
+   the time text only; balanced spacing above is unchanged. */
+.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;flex:1 1 auto;min-width:0;text-align:center;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.wcard .pstat{flex:none;width:17px;height:17px;display:grid;place-items:center;font-size:11px;font-weight:900;line-height:1;color:#fff;border-radius:50%}
+.wcard .pstat.st-posted{background:#177A4A}
+.wcard .pstat.st-scheduled{background:#F2C230;color:#7A5A00;box-shadow:inset 0 0 0 1px #D9A400}
+.wcard .pstat.st-scheduled svg{width:13px;height:13px;display:block}
+.wcard .pstat.st-library{background:var(--faint)}
+.wcard .pstat.st-failed{background:#C0392B}
+.wcard .pstat.st-warn{background:#E67E22}
+/* Tap a scheduled/library/failed time to change it right there (,
+   Dec 10 2026): cell is a button opening the single-platform time
+   editor. No pencil icon (, Dec 10 2026: don't need it). Posted
+   cells stay links. Facebook edits the Instagram/Meta time (mirror). */
+.wcard button.pill{font:inherit;color:inherit;cursor:pointer;text-align:left;width:100%}
+.wcard button.pill:hover{filter:brightness(.98)}
+.calrow-focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+@media (max-width:480px){
+  .wcard .pills{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wcard .pill{padding:5px 11px;gap:5px}
+  .wcard a.pill-link{padding:5px 11px}
+}
+/* Laptop pill fit (, Dec 10 2026): four pills share the card width,
+   so each is far narrower than on phone (two per line). The old padding
+   + gaps left too little room and the centred time spilled under the
+   status circle, overlapping the M in AM. Laptop only: tighter insets
+   and gaps, slightly smaller time/status, and the time never shrinks
+   below its own text — mark left, time centred, status right inset. */
+@media (min-width:481px){
+  .wcard .pill{padding:5px 8px;gap:4px}
+  .wcard a.pill-link{padding:5px 8px}
+  .wcard .pill .ptime{font-size:11px;flex:1 1 auto;min-width:max-content}
+  .wcard .pstat{width:16px;height:16px}
+}
+/* Comment thread (, Dec 10 2026): NO dots and NO extra line down
+   the left of the card. The round profile avatars themselves are
+   connected R -> P -> R by a soft thread through their centres.
+   First comment flush; replies indented just 12px inside, behind
+   the profile, with an elbow connector main -> first reply. */
+.cm{padding:16px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-bottom:12px}
+.panel .cm{border:0;border-radius:0;margin:0;padding:14px 0;background:none;border-top:1px solid var(--line)}
+.panel .cm:first-child{border-top:0;padding-top:0}
+.vid{display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:12px;min-width:0}
+.cthumb{flex:none;width:40px;height:54px;border-radius:7px;background:var(--line) center/cover no-repeat}
+.vtitle{display:flex;flex-direction:column;gap:2px;min-width:0;font-weight:600;line-height:1.25}
+.vtitle > span:first-child{overflow-wrap:anywhere}
+.msg{position:relative;display:flex;gap:10px;align-items:flex-start;min-width:0}
+/* Soft thread through avatar centres: 30px avatar, centre 15px, so the
+   2px line sits at left:14px. Replies sit 12px in, so reply avatar
+   centres are 12px right of the main one: the main line runs down
+   from below its avatar (top:32px) to the middle of the 10px gap
+   (bottom:-5px), steps right 12px (main ::after), then drops into
+   the first reply avatar (.thread::before). Reply-to-reply segments
+   run straight down at their own centre. First comment has no line
+   above it, last reply none below. Avatars paint above the line. */
+.cm > .msg:not(:last-child)::before{content:"";position:absolute;left:14px;top:32px;bottom:-5px;width:2px;background:var(--line);border-radius:2px;pointer-events:none}
+.cm > .msg:not(:last-child)::after{content:"";position:absolute;left:14px;bottom:-6px;width:14px;height:2px;background:var(--line);border-radius:2px;pointer-events:none}
+.thread{position:relative}
+.thread::before{content:"";position:absolute;left:14px;top:-5px;width:2px;height:3px;background:var(--line);border-radius:2px;pointer-events:none}
+.thread .msg:not(:last-child)::before{content:"";position:absolute;left:14px;top:32px;bottom:-8px;width:2px;background:var(--line);border-radius:2px;pointer-events:none}
+.av{position:relative;z-index:1;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--display);background:var(--line);color:var(--ink)}
+.msg.me .av{background:var(--ink)!important;color:var(--bg)!important}
+.mbody{min-width:0;flex:1}
+.mbody p{margin:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.4}
+.meta2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--soft);margin-top:3px}
+/* Replies: small 12px indent inside, behind the profile — first
+   comment stays flush, same 30px avatars, elbow thread above. */
+.thread{margin:10px 0 0 12px;display:flex;flex-direction:column;gap:10px}
+.linkbtn{font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;padding:2px 0}
+.needs{font-size:12px;font-weight:600;color:var(--signal);border:1px solid var(--signal);border-radius:999px;padding:1px 8px}
+
+/* forms */
+.field{margin-top:12px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+input[type=text],input[type=password]{width:100%;font:16px var(--body);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
+.btn.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.toast{pointer-events:none;position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:14px;z-index:20}
+.toast.bad{background:var(--signal);color:#fff}
+.sample{font-size:13px;background:var(--surface);border:1px dashed var(--faint);border-radius:12px;padding:8px 12px;margin-bottom:14px;color:var(--soft)}
+
+/* nav */
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--surface) 92%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(16,21,42,.07);display:flex;justify-content:center;gap:2px;padding:4px 14px calc(env(safe-area-inset-bottom) + 8px);z-index:10;transition:transform .3s ease}nav.hide{transform:translateY(110%)}
+nav button{position:relative;-webkit-user-select:none;user-select:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 5px;font-size:11.5px;font-weight:600;color:var(--faint);transition:color .2s,transform .15s}
+nav button:active{transform:scale(.94)}
+nav button svg{width:22px;height:22px;transition:transform .25s}
+nav button[aria-current="page"]{color:#18203A}nav button[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 4px 4px;background:#18203A}
+nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
+@media (prefers-color-scheme: dark){nav button[aria-current="page"]{color:#8FA8F5}nav button[aria-current="page"]::before{background:#8FA8F5}}
+@media (prefers-reduced-motion: reduce){nav button,nav button svg{transition:none}}
+
+/* lock */
+#lock{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:0 auto}
+#lock h1{margin:18px 0 6px}
+.err{color:var(--signal);font-size:14px;min-height:20px;margin-top:8px}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-top:12px;font-weight:500}
+@media (prefers-reduced-motion: reduce){ .refresh.busy svg{animation:none} }
+
+/* follower growth graph (tap a follower card) */
+/* Very light coloured outline around follower cards (, Dec 10 2026):
+   faint brand tint at rest, full brand colour when its graph is open. */
+.trio > button{min-width:0;overflow:hidden;padding:12px 10px 11px;border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative;transition:border-color .2s ease,box-shadow .2s ease}
+.trio > button .numrow{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;min-height:31px}
+.trio > button .numrow .num{margin-top:0}
+.trio > button .numrow .off{margin-top:0}
+.trio > button .chev{flex:none;display:grid;place-items:center;color:var(--faint);transition:transform .2s ease}
+.trio > button .chev svg{width:16px;height:16px;display:block}
+.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg)}
+@media (prefers-reduced-motion: reduce){.trio > button .chev{transition:none}}
+.trio > button[aria-expanded="true"]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+/* TikTok card outline grey (, Dec 10 2026): the cyan tint was not
+   visible, so a plain grey outline instead — light grey in light mode,
+   medium grey in dark, stronger grey when its graph is open. */
+.trio > button.t-tiktok{border-color:#C3C9D4}
+.trio > button.t-tiktok[aria-expanded="true"]{border-color:#7A8296;box-shadow:inset 0 0 0 1px #7A8296}
+@media (prefers-color-scheme: dark){
+  .trio > button.t-tiktok{border-color:#4A5470}
+  .trio > button.t-tiktok[aria-expanded="true"]{border-color:#8A93AD;box-shadow:inset 0 0 0 1px #8A93AD}
+}
+@media (prefers-reduced-motion: reduce){.trio > button{transition:none}}
+.fgraph{margin-top:8px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--pc) 7%,var(--surface));border:1px solid var(--line)}
+.fgraph.t-youtube{--pc:var(--yt)} .fgraph.t-instagram{--pc:var(--ig)} .fgraph.t-tiktok{--pc:var(--tt)} .fgraph.t-facebook{--pc:var(--fb)}
+.fgraph .fhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fgraph .fhead .num{font-size:24px}
+.fgraph .delta{font-size:13px;font-weight:700}
+.fgraph .delta.up{color:var(--ok)} .fgraph .delta.down{color:var(--signal)} .fgraph .delta.flat{color:var(--soft)}
+.fgraph svg{width:100%;height:auto;display:block;margin-top:8px}
+.fgraph .axis{font-size:11px;fill:var(--faint)}
+.fgraph .fnote{font-size:13px;color:var(--soft);margin-top:6px}
+.fgraph .chips{margin:8px 0 0;padding:0;gap:2px;background:transparent;border-radius:0;max-width:none}
+.fgraph .chip{padding:8px 4px;font-size:13px;font-weight:500;min-height:38px;color:var(--faint);background:transparent;border-radius:999px;box-shadow:none}
+.fgraph .chip[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--soft);font-weight:600;box-shadow:none}
+
+/* notifications */
+.bell{position:relative;width:42px;height:42px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+.bell svg{width:20px;height:20px}
+.bell .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--signal,#E5483F);color:#fff;font:700 11px/18px var(--body);text-align:center}
+html.notif-lock,body.notif-lock{overflow:hidden}
+.notifwrap{position:fixed;inset:0;z-index:30;background:rgba(16,21,42,.45);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
+.notifpanel{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(16,21,42,.25)}
+.notifpanel h2{margin:0;font:700 19px var(--display)}
+.notifhead{position:sticky;top:0;z-index:2;flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:14px 18px 10px}
+.notifhead .nrow1{display:flex;align-items:center;gap:10px}
+.notifhead .sp{flex:1}
+.notifhead .nacts{display:flex;gap:8px;margin-top:10px}
+.notifhead .nacts button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:600 13.5px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nclose{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nclose svg{width:18px;height:18px}
+.notiflist{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 18px calc(env(safe-area-inset-bottom) + 18px)}
+.notif{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.notif:first-child{border-top:0}
+.notif .ntap{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0;margin:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:48px}
+.notif .nhead{display:flex;align-items:flex-start;gap:8px}
+.notif .nhead .ntitle{flex:1;min-width:0}
+.notif .chev{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--soft)}
+.notif .chev svg{width:18px;height:18px;transform:rotate(-90deg)}
+.notif .ntitle{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.notif .nhint{font-size:12px;color:var(--soft);margin-top:3px}
+.notif .nmeta{font-size:12.5px;color:var(--soft);margin-top:8px;line-height:1.5}
+.notif .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#7884AA}
+.notif.sev-warning .dot{background:#D99A16}.notif.sev-error .dot{background:#E5483F}.notif.sev-success .dot{background:#2E9E5B}.notif.sev-info .dot{background:#4A6FD9}
+.notif.unread .ntitle{font-weight:800}
+.notif:not(.unread) .ntitle{font-weight:600}
+.notif:not(.unread) .dot{opacity:.25}
+.notif:not(.unread) .nmsg{color:var(--soft)}
+.notif .nmsg{line-height:1.45;overflow-wrap:anywhere;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
+.ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
+/* full-screen notification detail sheet: header + footer always visible,
+   only the body between them scrolls, so Back can never scroll away */
+.ndetailwrap{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;justify-content:center;overscroll-behavior:contain}
+.ndetailsheet{width:100%;max-width:560px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.ndetailhead{position:sticky;top:0;z-index:2;flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nback{flex:none;min-height:44px;display:inline-flex;align-items:center;gap:4px;padding:10px 16px 10px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nback svg{width:18px;height:18px;transform:rotate(90deg)}
+.ndetailhead .ncat{margin:0;flex:none}
+.ndetailhead .dtitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.ndetailbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:20px 20px 28px}
+.ndetailbody h2{margin:0 0 6px;font:700 24px/1.25 var(--display);overflow-wrap:anywhere}
+.ndetailbody .nmeta{font-size:13px;color:var(--soft);line-height:1.55;margin-bottom:16px}
+.ndetailmsg{font-size:17px;line-height:1.6;overflow-wrap:anywhere}
+.ndetailfoot{position:sticky;bottom:0;z-index:2;flex:none;display:flex;gap:10px;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.ndetailfoot .ndelete{flex:1;min-height:48px;border:1px solid var(--signal,#E5483F);border-radius:999px;background:none;color:var(--signal,#E5483F);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ndetailfoot .nlink{flex:1;min-height:48px;display:grid;place-items:center;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="eye" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#18203A"/><rect x="55" y="40" width="6" height="100" rx="3" fill="#7884AA"/><circle cx="58" cy="52" r="9" fill="#fff"/><rect x="80" y="46" width="48" height="12" rx="6" fill="#fff"/><circle cx="58" cy="90" r="11" fill="#E5483F"/><rect x="80" y="84" width="64" height="12" rx="6" fill="#E5483F"/><circle cx="58" cy="128" r="9" fill="#fff"/><rect x="80" y="122" width="48" height="12" rx="6" fill="#fff"/></symbol>
+</svg>
+
+<main id="lock">
+  <svg class="mark" style="width:52px;height:52px"><use href="#eye"/></svg>
+  <h1>Post HQ</h1>
+  <div class="sub">Your posts, numbers and comments.</div>
+  <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
+  <label class="check"><input id="remember" type="checkbox" checked> Keep me signed in on this phone</label>
+  <div class="err" id="pwErr" role="alert"></div>
+  <button class="btn" id="unlockBtn" style="width:100%">Open Post HQ</button>
+</main>
+
+<div id="app" class="hidden">
+  <div class="wrap">
+    <header class="top">
+      <svg class="mark"><use href="#eye"/></svg>
+      <div class="who"><select id="brand" class="hidden" aria-label="Channel"></select><b id="brandName">My Channel</b><span id="updated"></span></div>
+      <button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="badge hidden" id="bellBadge"></span></button>
+      <button class="refresh" id="refreshBtn" aria-label="Refresh numbers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    </header>
+    <div id="view"></div>
+  </div>
+  <nav aria-label="Sections">
+    <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="15" r="3"/></svg>Today</button>
+    <button data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Week</button>
+    <button data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stories</button>
+    <button data-tab="comments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 20 12z"/></svg>Comments</button>
+    <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+  </nav>
+</div>
+
+<script>
+const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram", facebook:"Facebook"};
+// Platform order everywhere (, Dec 10 2026): TikTok between YouTube and Instagram.
+// Facebook added Dec 10 2026 for display/stats only (Option A): it posts via
+// the Meta/Instagram share, so schedule status logic stays on SCHED_ORDER and
+// nothing ever writes a platforms.facebook entry into schedule.json. The
+// Facebook pill mirrors the Instagram status (see effStatus).
+const ORDER = ["youtube","tiktok","instagram","facebook"];
+const SCHED_ORDER = ["youtube","tiktok","instagram"];
+const STATUS = {posted:"Posted", upcoming:"Scheduled", scheduled:"Scheduled", queued:"Not scheduled", warning:"Needs a check", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
+  set(k,v){ try { localStorage.setItem(k,v); return localStorage.getItem(k) === v; } catch(e){ return false } },
+  del(k){ try { localStorage.removeItem(k) } catch(e){} }
+};
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all", WFILTER = "posted";
+let WEEK_SEE=null, WEEK_EDIT=null;
+const WEEK_DRAFTS = {}; // id -> {caption, first_comment} unsaved edits
+function editDraft(id, field, el){ WEEK_DRAFTS[id] = WEEK_DRAFTS[id] || {}; WEEK_DRAFTS[id][field] = el.value; }
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
+const tz = () => (DATA && DATA.timezone) || "America/Halifax";
+const fmtTime = iso => iso ? new Date(iso).toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit", timeZone: tz()}) : "";
+const dayKey = iso => new Date(iso).toLocaleDateString("en-CA", {timeZone: tz()});
+const todayKey = () => dayKey(new Date().toISOString());
+const fmtDay = iso => {
+  const k = dayKey(iso), tom = dayKey(new Date(Date.now()+864e5).toISOString()), yest = dayKey(new Date(Date.now()-864e5).toISOString());
+  if (k === todayKey()) return "Today"; if (k === tom) return "Tomorrow"; if (k === yest) return "Yesterday";
+  return new Date(iso).toLocaleDateString("en-US", {weekday:"short", month:"short", day:"numeric", timeZone: tz()});
+};
+const longDate = iso => new Date(iso).toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", timeZone: tz()});
+const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 1 ? "just now" : m < 60 ? m+" min ago" : m < 1440 ? Math.round(m/60)+" h ago" : Math.round(m/1440)+" d ago"; };
+const pf = p => `<span class="pf pf-${p}"><i></i>${P[p]}</span>`;
+// Follower-card logos: inline SVG brand glyphs drawn in code, no external
+// images (, Dec 10 2026). TikTok note takes var(--ink) so it flips
+// black/white with the theme; cyan/pink offsets sit behind it.
+let _igGradN = 0;
+const PLOGO = {
+  youtube: `<svg class="plogo" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="4" fill="#FF0000"/><path d="M10 9.3v5.4L14.8 12z" fill="#fff"/></svg>`,
+  instagram: () => { const id = "phq-ig" + (++_igGradN); return `<svg class="plogo" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".45" stop-color="#FA7E1E"/><stop offset=".7" stop-color="#D62976"/><stop offset="1" stop-color="#962FBF"/></linearGradient></defs><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="url(#${id})"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="17.2" cy="6.8" r="1.3" fill="#fff"/></svg>`; },
+  tiktok: (() => { const note = "M16.6 3c.4 2.1 1.8 3.6 4 3.9v3c-1.5 0-2.9-.5-4-1.3v6.6a5.9 5.9 0 1 1-5.9-5.9c.3 0 .7 0 1 .1v3.1a2.8 2.8 0 1 0 1.9 2.7V3h3z";
+    return `<svg class="plogo" viewBox="0 0 24 24" aria-hidden="true"><path d="${note}" fill="#25F4EE" opacity=".85" transform="translate(-.8 -.8)"/><path d="${note}" fill="#FE2C55" opacity=".85" transform="translate(.8 .8)"/><path d="${note}" fill="var(--ink)"/></svg>`; })(),
+  facebook: `<svg class="plogo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1877F2"/><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z" fill="#fff"/></svg>`
+};
+const pfLogo = p => `<span class="pf pf-${p}">${typeof PLOGO[p] === "function" ? PLOGO[p]() : (PLOGO[p] || "<i></i>")}${P[p]}</span>`;
+const norm = s => (s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g," ").trim();
+
+// ---------- master schedule (schedule.json in the repo; Post HQ is the boss) ----------
+// Videos ARE pre-scheduled inside YouTube, Meta Business Suite and TikTok by
+// laptop script, run once before the week starts (and again after any
+// Post HQ edit). The laptop does not need to stay awake for posts to go live.
+// This file is the one master plan the script applies. See SCHEDULE.md.
+let SCHED = null, SCHED_STATE = "loading", SCHED_ENCRYPTED = false, SCHED_MIGRATING = false;
+let PENDING_RENDER = false;
+// Schedule privacy (, Dec 10 2026): the master schedule used to be
+// schedule.json in plaintext in this PUBLIC repo — anyone finding the repo
+// could read upcoming titles, captions, first comments and post times.
+// The full document now lives encrypted in schedule.enc (same password
+// lockbox as dashboard.enc/vault.enc: PBKDF2 + AES-GCM). schedule.json
+// becomes a redacted stub with no videos/notifications/history. Readers
+// try schedule.enc first and fall back to a plaintext schedule.json only
+// for migration; the first app open/write after this update migrates it
+// automatically (needs the GitHub key already saved in the app). Old
+// plaintext copies remain in git history — that cannot be undone here.
+const SCHED_ENC_FILE = "schedule.enc";
+const schedStub = doc => ({version:1, timezone:(doc && doc.timezone) || "America/Halifax",
+  updated_at:(doc && doc.updated_at) || new Date().toISOString(), encrypted:true,
+  note:"Master schedule is encrypted in schedule.enc. Open Post HQ with the password to see it."});
+const isSchedStub = doc => !!(doc && doc.encrypted && !Array.isArray(doc.videos));
+async function fetchScheduleDoc(){
+  if (PASSWORD){
+    try {
+      const r = await fetch(SCHED_ENC_FILE + "?t=" + Date.now(), {cache:"no-store"});
+      if (r.ok) return {doc: await unlockBox(await r.text(), PASSWORD), encrypted:true};
+    } catch(e){ /* fall through to plaintext migration copy */ }
+  }
+  const r = await fetch("schedule.json?t=" + Date.now(), {cache:"no-store"});
+  if (!r.ok) return null;
+  const doc = await r.json();
+  if (isSchedStub(doc)) return null; // encrypted, but enc file unreachable
+  return {doc, encrypted:false};
+}
+// One read-modify-write path for every schedule writer (caption/time
+// edits, notification read/clear, follower history): always merge into
+// the freshest online copy, always write back ENCRYPTED, and replace any
+// plaintext schedule.json with the redacted stub. Retries on 409.
+async function updateScheduleDoc(mutator, message){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo) throw new Error("no GitHub key on this device. Add it in Settings (Update keys), then save again.");
+  if (!PASSWORD) throw new Error("Post HQ is locked — unlock it first, then save again.");
+  const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+  const ghDoc = async file => {
+    const cur = await gh("/contents/" + file);
+    if (cur.status === 404) return null;
+    if (!cur.ok) throw new Error("GitHub said " + cur.status + " reading " + file);
+    const meta = await cur.json();
+    return {sha: meta.sha, text: new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,"")))};
+  };
+  for (let attempt = 0; attempt < 3; attempt++){
+    const enc = await ghDoc(SCHED_ENC_FILE);
+    let doc;
+    if (enc) doc = await unlockBox(enc.text, PASSWORD);
+    else {
+      const plain = await ghDoc("schedule.json");
+      doc = plain ? JSON.parse(plain.text) : {version:1, timezone:tz(), videos:[]};
+      if (isSchedStub(doc)) throw new Error("schedule is encrypted but schedule.enc could not be read");
+    }
+    mutator(doc);
+    doc.updated_at = new Date().toISOString();
+    const r = await gh("/contents/" + SCHED_ENC_FILE, {method:"PUT", body: JSON.stringify({message, content:b64utf8(await lockBox(doc, PASSWORD)), ...(enc ? {sha:enc.sha} : {})})});
+    if (r.status === 409) continue;
+    if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
+    // Redact the public file. If this second write fails, the app still
+    // reads schedule.enc first and the next write retries the stub.
+    try {
+      const plain = await ghDoc("schedule.json");
+      const cur = plain ? JSON.parse(plain.text) : null;
+      if (!isSchedStub(cur))
+        await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule is encrypted now (redacted stub)", content:b64utf8(JSON.stringify(schedStub(doc), null, 2) + "\n"), ...(plain ? {sha:plain.sha} : {})})});
+    } catch(e){}
+    SCHED = doc; SCHED_ENCRYPTED = true; SCHED_STATE = "ok";
+    return doc;
+  }
+  throw new Error("schedule kept changing under us — tap Save again");
+}
+async function loadSchedule(){
+  try {
+    const got = await fetchScheduleDoc();
+    if (!got){ SCHED_STATE = "missing"; SCHED = null; SCHED_ENCRYPTED = false; }
+    else { SCHED = got.doc; SCHED_STATE = "ok"; SCHED_ENCRYPTED = got.encrypted; }
+  } catch(e){ SCHED_STATE = "missing"; SCHED = null; }
+  updateBell();
+  if (DATA) render();
+  // One-time migration: plaintext master found + key saved -> encrypt it
+  // and redact schedule.json without doing anything extra.
+  if (SCHED && !SCHED_ENCRYPTED && PASSWORD && store.get("phq_token") && !SCHED_MIGRATING){
+    SCHED_MIGRATING = true;
+    updateScheduleDoc(() => {}, "Post HQ: encrypt master schedule")
+      .then(() => { updateBell(); })
+      .catch(() => {})
+      .finally(() => { SCHED_MIGRATING = false; });
+  }
+}
+const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos : [];
+// Verify-after-schedule warnings (Dec 9 2026): script re-checks each
+// platform's own scheduled list; draft/missing lands here as a warning.
+function schedWarnings(){
+  const out = [];
+  for (const v of schedVideos()) for (const p of SCHED_ORDER){
+    const s = (v.platforms||{})[p] || {};
+    if (s.warning) out.push({id:v.id, title:v.title, platform:p, warning:s.warning});
+    else if (s.status === "warning") out.push({id:v.id, title:v.title, platform:p, warning:P[p] + ": needs a check"});
+  }
+  return out;
+}
+function warnBanner(){
+  const w = schedWarnings();
+  if (!w.length) return "";
+  return `<div class="warnbanner" role="alert"><b>⚠️ ${w.length} video${w.length===1?"":"s"} need${w.length===1?"s":""} attention</b>` +
+    w.map(x => `<p>${esc(x.title)} — ${esc(x.warning)}</p>`).join("") + `</div>`;
+}
+const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
+
+// ---------- broadcast announcements (notifications.json — the send sheet) ----------
+// adds an announcement to
+// notifications.json in the repo; every user's app reads it into the bell.
+// Read/cleared for announcements is per-user only (localStorage + the
+// encrypted vault behind that user's password), so one user deleting an
+// announcement never affects anyone else. See NOTIFICATIONS.md.
+let BROADCAST = [];
+async function loadAnnouncements(){
+  try {
+    const r = {ok:false}; // announcements are private now (encrypted schedule only); public sheet is intentionally not read
+    if (!r.ok){ BROADCAST = []; }
+    else {
+      const doc = await r.json();
+      const now = Date.now();
+      BROADCAST = (Array.isArray(doc.announcements) ? doc.announcements : []).filter(a =>
+        a && a.id && a.message &&
+        (!a.audience || a.audience === "all") &&
+        (!a.expires_at || Date.parse(a.expires_at) > now));
+    }
+  } catch(e){ BROADCAST = []; }
+  updateBell();
+}
+
+// ---------- notifications (history + read/cleared state in schedule.json) ----------
+// Broadcast read/cleared used to live ONLY in localStorage. On iPhone that
+// is a different store in Safari vs the home-screen app, and clearing
+// history/website data wipes it — so the two announcements came back
+// unread after refresh + sign-in again (, Dec 10). State now lives in
+// three places, union-merged so it can never un-read or resurrect:
+// in-memory (survives blocked storage for the session), localStorage
+// (this browser/app), and the encrypted vault behind the Post HQ
+// password (survives relogin, history clear, and Safari<->home-screen
+// switches; still per-user, never shared with other users).
+const NOTIF_MEM = {phq_notif_read:new Set(), phq_notif_cleared:new Set()};
+const notifIds = k => {
+  let arr = []; try { arr = JSON.parse(store.get(k) || "[]"); } catch(e){}
+  if (!Array.isArray(arr)) arr = [];
+  const out = [...new Set([...arr, ...(NOTIF_MEM[k] || [])])];
+  if (NOTIF_MEM[k]) NOTIF_MEM[k] = new Set(out);
+  return out;
+};
+function setNotifIds(k, ids){
+  const out = [...new Set(ids)].slice(-200);
+  if (NOTIF_MEM[k]) NOTIF_MEM[k] = new Set(out);
+  if (!store.set(k, JSON.stringify(out)))
+    toast("This browser is blocking saved data, so read/cleared may not stick here. Open Post HQ in your normal browser, not private mode.", true);
+  return out;
+}
+let vaultSaveTimer = null;
+function queueVaultSave(){
+  clearTimeout(vaultSaveTimer);
+  vaultSaveTimer = setTimeout(() => { if (typeof saveVault === "function") saveVault(true); }, 700);
+}
+// Read/cleared state is shared (schedule.json) with local fallback, by ID,
+// so refresh/reopen/server re-merge can never resurrect or un-read items.
+const notifReadIds = () => new Set([...notifIds("phq_notif_read"),
+  ...((SCHED && Array.isArray(SCHED.notifications_read)) ? SCHED.notifications_read : [])]);
+function notifications(){
+  const out = [], seen = new Set();
+  const add = n => { if (!n || !n.message) return; const id = n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message;
+    if (seen.has(id)) return; seen.add(id);
+    let body = String(n.message);
+    if (n.title && body.startsWith(n.title + " — ")) body = body.slice(n.title.length + 3);
+    out.push({id, at:n.at||null, severity:["info","success","warning","error"].includes(n.severity) ? n.severity : "warning",
+      message:body, title:n.title||"", platform:n.platform||"",
+      category:(typeof n.category === "string" ? n.category.trim().slice(0,24) : ""),
+      link:(typeof n.link === "string" && /^https?:\/\//.test(n.link)) ? n.link : ""}); };
+  if (SCHED && Array.isArray(SCHED.notifications)) SCHED.notifications.forEach(add);
+  // Broadcast announcements merge in, newest first with everything else.
+  // IDs are prefixed so they can never collide with personal notifications.
+  BROADCAST.forEach(a => { const id = "bc:" + a.id;
+    if (seen.has(id)) return; seen.add(id);
+    out.push({id, at:a.at||null, source:"broadcast",
+      severity:["info","success","warning","error"].includes(a.severity) ? a.severity : "info",
+      title:a.title||"", platform:"",
+      category:(typeof a.category === "string" ? a.category.trim().slice(0,24) : ""),
+      link:(typeof a.link === "string" && /^https?:\/\//.test(a.link)) ? a.link : "",
+      message:a.message}); });
+  // Active warnings also show here even if an older script wrote no history.
+  schedWarnings().forEach(w => add({id:"warn|"+w.id+"|"+w.platform+"|"+w.warning, at:(SCHED&&SCHED.updated_at)||null,
+    severity:"warning", title:w.title, platform:w.platform, message:w.title + " — " + w.warning}));
+  const cleared = new Set([...notifIds("phq_notif_cleared"),
+    ...((SCHED && Array.isArray(SCHED.notifications_cleared)) ? SCHED.notifications_cleared : [])]);
+  return out.filter(n => !cleared.has(n.id))
+    .sort((a,b) => String(b.at||"").localeCompare(String(a.at||""))).slice(0,50);
+}
+function updateBell(){
+  const badge = $("#bellBadge"); if (!badge) return;
+  const read = notifReadIds();
+  const n = notifications().filter(x => !read.has(x.id)).length;
+  badge.textContent = n > 99 ? "99+" : String(n);
+  badge.classList.toggle("hidden", n === 0);
+}
+// Read/clear state is permanent and shared: record IDs in schedule.json on
+// GitHub (notifications_read / notifications_cleared; cleared items are also
+// removed), so no refresh, reopen, or other device can resurrect or un-read
+// them. Local lists are the fallback if the write fails.
+async function syncNotifStateShared(readIds, clearIds){
+  if (!store.get("phq_token") || !repoInfo() || (!readIds.length && !clearIds.length)) return;
+  try {
+    await updateScheduleDoc(doc => {
+      const cleared = new Set([...(Array.isArray(doc.notifications_cleared) ? doc.notifications_cleared : []), ...clearIds]);
+      doc.notifications_cleared = [...cleared].slice(-200);
+      doc.notifications_read = [...new Set([...(Array.isArray(doc.notifications_read) ? doc.notifications_read : []), ...readIds])].slice(-200);
+      doc.notifications = (Array.isArray(doc.notifications) ? doc.notifications : [])
+        .filter(n => !cleared.has(n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message));
+    }, "Post HQ: notification read/clear state");
+    updateBell();
+  } catch(e){}
+}
+// Message text: escape first, then turn line breaks into <br>.
+const notifHtml = t => esc(t).replace(/\r\n|\r|\n/g, "<br>");
+const sevLabel = sev => ({info:"Info", success:"Good news", warning:"Warning", error:"Problem"}[sev] || "Info");
+// Opening a notification marks it read, permanently: local list + vault
+// always, shared schedule.json lists for personal items only (broadcast
+// read state is per-user in the vault, so one user never marks it read
+// for everyone else).
+function markNotifRead(id){
+  if (notifReadIds().has(id)) return;
+  setNotifIds("phq_notif_read", [...notifIds("phq_notif_read"), id]); queueVaultSave();
+  if (!id.startsWith("bc:")){
+    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), id])].slice(-200);
+    syncNotifStateShared([id], []);
+  }
+  updateBell();
+}
+// Scroll lock while the bell list or a detail sheet is open, so the page
+// behind never scrolls and the user always knows where they are.
+function lockNotifScroll(){ document.documentElement.classList.add("notif-lock"); document.body.classList.add("notif-lock"); }
+function unlockNotifScroll(){ document.documentElement.classList.remove("notif-lock"); document.body.classList.remove("notif-lock"); }
+function notifKey(e){
+  if (e.key !== "Escape") return;
+  if ($("#notifDetail")) closeNotifDetail();
+  else if ($("#notifWrap")) closeNotifs();
+}
+function closeNotifDetail(){
+  const el = $("#notifDetail"); if (!el) return;
+  const backTo = el.dataset.returnId;
+  el.remove();
+  if (!$("#notifWrap")){ unlockNotifScroll(); document.removeEventListener("keydown", notifKey); }
+  // Return focus to the row they opened; the list DOM was never touched,
+  // so its scroll position is exactly where they left it.
+  if (backTo){ const btn = document.querySelector(`.notif[data-nid="${CSS.escape(backTo)}"] .ntap`); if (btn) btn.focus({preventScroll:true}); }
+}
+function closeNotifs(){
+  const el = $("#notifWrap"); if (el) el.remove();
+  const d = $("#notifDetail"); if (d) d.remove();
+  unlockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+}
+// Delete one notification for good: local cleared list + vault always,
+// shared schedule.json for personal items (broadcast stays per-user).
+function deleteNotif(id){
+  setNotifIds("phq_notif_cleared", [...notifIds("phq_notif_cleared"), id]); queueVaultSave();
+  if (!id.startsWith("bc:")){
+    if (SCHED){
+      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), id])].slice(-200);
+      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => n.id !== id);
+    }
+    syncNotifStateShared([], [id]);
+  }
+  updateBell();
+}
+// Full-screen detail sheet: sticky Back header + sticky footer, only the
+// body scrolls. Back returns to the bell list exactly as it was.
+function openNotifDetail(n){
+  const old = $("#notifDetail"); if (old) old.remove();
+  markNotifRead(n.id);
+  const row = document.querySelector(`.notif[data-nid="${CSS.escape(n.id)}"]`);
+  if (row) row.classList.remove("unread");
+  const wrap = document.createElement("div");
+  wrap.className = "ndetailwrap"; wrap.id = "notifDetail"; wrap.dataset.returnId = n.id;
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${esc(n.title || "Notification")}">
+    <div class="ndetailhead">
+      <button type="button" class="nback" id="notifBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
+      ${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}
+      <span class="dtitle">${esc(n.title || "Notification")}</span>
+    </div>
+    <div class="ndetailbody">
+      <h2>${esc(n.title || "Notification")}</h2>
+      <div class="nmeta">${n.category ? esc(n.category) + " · " : ""}${esc(sevLabel(n.severity))}${n.platform && P[n.platform] ? " · " + esc(P[n.platform]) : ""}${n.at ? "<br>" + esc(longDate(n.at)) + ", " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
+      <div class="ndetailmsg">${notifHtml(n.message)}</div>
+    </div>
+    <div class="ndetailfoot">
+      ${n.link ? `<a class="nlink" href="${esc(n.link)}" target="_blank" rel="noopener">Open link</a>` : ""}
+      <button type="button" class="ndelete" id="notifDelete">Delete</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+  document.addEventListener("keydown", notifKey);
+  $("#notifBack").onclick = closeNotifDetail;
+  $("#notifDelete").onclick = () => {
+    if (!confirm("Delete this notification?")) return;
+    deleteNotif(n.id);
+    const d = $("#notifDetail"); if (d) d.remove();
+    openNotifs();
+  };
+  $("#notifBack").focus({preventScroll:true});
+}
+function openNotifs(){
+  const existing = $("#notifWrap"); if (existing) existing.remove();
+  const read = notifReadIds();
+  const list = notifications();
+  const wrap = document.createElement("div");
+  wrap.className = "notifwrap"; wrap.id = "notifWrap";
+  wrap.innerHTML = `<div class="notifpanel" role="dialog" aria-modal="true" aria-label="Notifications">
+    <div class="notifhead">
+      <div class="nrow1"><h2>Notifications</h2><span class="sp"></span>
+      <button type="button" class="nclose" id="notifClose" aria-label="Close notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      ${list.length ? `<div class="nacts"><button type="button" id="notifReadAll">Mark all read</button><button type="button" id="notifClear">Clear history</button></div>` : ""}
+    </div>
+    <div class="notiflist">
+    ${list.length ? list.map((n,i) => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}" data-nid="${esc(n.id)}">
+      <span class="dot"></span><div>
+      <button type="button" class="ntap" data-nidx="${i}" aria-haspopup="dialog">
+        ${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}
+        <span class="nhead"><span class="ntitle">${esc(n.title || "Notification")}</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></span>
+        <span class="nmsg">${notifHtml(n.message)}</span>
+        <span class="ntime" style="display:block">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</span>
+        <span class="nhint" style="display:block">${read.has(n.id) ? "Read · tap to open" : "Tap to read"}</span>
+      </button>
+      </div></div>`).join("")
+      : `<div class="empty">No notifications yet. Announcements and scheduler warnings will show up here.</div>`}
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+  document.addEventListener("keydown", notifKey);
+  // Tap a notification -> full-screen detail sheet over the list.
+  wrap.querySelectorAll(".notif .ntap").forEach(btn => {
+    btn.onclick = () => openNotifDetail(list[Number(btn.dataset.nidx)]);
+  });
+  wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
+  $("#notifClose").onclick = closeNotifs;
+  const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
+    const ids = list.map(n=>n.id);
+    const personal = ids.filter(id => !id.startsWith("bc:"));
+    setNotifIds("phq_notif_read", [...notifIds("phq_notif_read"), ...ids]); queueVaultSave();
+    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), ...personal])].slice(-200);
+    updateBell(); openNotifs(); syncNotifStateShared(personal, []); };
+  const cl = $("#notifClear"); if (cl) cl.onclick = () => {
+    if (!confirm("Clear notification history?")) return;
+    const ids = list.map(n=>n.id);
+    const personal = ids.filter(id => !id.startsWith("bc:"));
+    setNotifIds("phq_notif_cleared", [...notifIds("phq_notif_cleared"), ...ids]); queueVaultSave();
+    if (SCHED){
+      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), ...personal])].slice(-200);
+      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => !personal.includes(n.id));
+    }
+    updateBell(); openNotifs(); syncNotifStateShared([], personal); };
+}
+const schedEarliest = v => SCHED_ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
+function schedIdFor(text){
+  const key = norm(firstLine(text)).slice(0,40), hay = norm(text);
+  if (!key) return "";
+  for (const v of schedVideos()){
+    const t = norm(v.title), yt = norm(v.youtube_title||""), cap = norm(firstLine(v.caption||""));
+    if (t && (key === t.slice(0,40) || hay.includes(t) || t.includes(key))) return v.id;
+    if (yt && (hay.includes(yt) || yt.includes(key))) return v.id;
+    if (cap && (key === cap.slice(0,40) || hay.includes(cap))) return v.id;
+    if (v.platforms) for (const p of ORDER){ const u = (v.platforms[p]||{}).url; if (u && hay.includes(norm(u))) return v.id; }
+  }
+  return "";
+}
+const idChip = text => { const id = schedIdFor(text); return id ? `<span class="idchip">${esc(id)}</span>` : ""; };
+// datetime-local value in the schedule timezone, and back to ISO with offset
+function toLocalInput(iso){
+  if (!iso) return "";
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:tz(),year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(iso));
+  const g = t => parts.find(x => x.type === t).value;
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour") === "24" ? "00" : g("hour")}:${g("minute")}`;
+}
+function fromLocalInput(val){
+  if (!val) return null;
+  const guess = new Date(val + ":00Z");
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:tz(),year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).formatToParts(guess);
+  const g = t => parts.find(x => x.type === t).value;
+  const shownUTC = Date.UTC(+g("year"),+g("month")-1,+g("day"),g("hour")==="24"?0:+g("hour"),+g("minute"),+g("second"));
+  const offMin = Math.round((shownUTC - guess.getTime()) / 6e4);
+  const sign = offMin < 0 ? "-" : "+", a = Math.abs(offMin);
+  return `${val}:00${sign}${String(Math.floor(a/60)).padStart(2,"0")}:${String(a%60).padStart(2,"0")}`;
+}
+const b64utf8 = str => { const bytes = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i+8192)); return btoa(bin); };
+// Save one video's change into the master schedule: always merge into the
+// FRESHEST schedule.json on GitHub (retry once on 409), so follower
+// history, notifications and read/cleared lists are never clobbered by a
+// stale local copy. Feedback is honest: failure says NOT saved and the
+// edits stay on screen.
+async function saveScheduleChange(id, mutate, statId, successMsg){
+  const stat = statId ? document.getElementById(statId) : null;
+  const say = (msg, ok) => { if (stat){ stat.textContent = msg; stat.className = "savestat " + (ok ? "ok" : "bad"); } toast(msg, !ok); };
+  if (!store.get("phq_token") || !repoInfo()){ say("Not saved: no GitHub key on this device. Add it in Settings (Update keys), then save again.", false); return false; }
+  say("Saving to the master schedule…", true);
+  try {
+    await updateScheduleDoc(doc => {
+      const v = (Array.isArray(doc.videos) ? doc.videos : []).find(x => x.id === id);
+      if (!v) throw new Error(id + " is not in the master schedule on GitHub");
+      mutate(v);
+    }, `Post HQ: update ${id} in master schedule`);
+    updateBell(); say(successMsg, true); return true;
+  } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); return false; }
+}
+// Seamless caption: expanding/editing happens inside the same card, in
+// the caption's own spot. render() rebuilds the card, so animate the
+// card's height from old to new -- the caption grows downward in place
+// instead of a separate section appearing.
+function autoGrow(el){ if (!el) return; el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+function renderCardAnimated(id, after){
+  const sel = `.wcard[data-vid="${CSS.escape(id)}"]`;
+  const before = document.querySelector(sel);
+  const oldH = before ? before.getBoundingClientRect().height : 0;
+  render(true);
+  if (after) after();
+  const card = document.querySelector(sel);
+  if (!card || !oldH || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const newH = card.getBoundingClientRect().height;
+  if (Math.abs(newH - oldH) < 2) return;
+  card.classList.add("cap-anim");
+  const anim = card.animate([{height: oldH + "px"}, {height: newH + "px"}], {duration: 260, easing: "ease"});
+  anim.onfinish = anim.oncancel = () => card.classList.remove("cap-anim");
+}
+function toggleSee(id){
+  WEEK_SEE = WEEK_SEE === id ? null : id;
+  if (WEEK_SEE !== id && WEEK_EDIT === id) WEEK_EDIT = null;
+  renderCardAnimated(id);
+}
+function startEdit(id){
+  WEEK_SEE = id; WEEK_EDIT = id;
+  renderCardAnimated(id, () => {
+    autoGrow(document.getElementById("cap-" + id));
+    autoGrow(document.getElementById("fc-" + id));
+    const el = document.getElementById("cap-" + id);
+    if (el) el.focus({preventScroll:true});
+  });
+}
+function cancelEdit(id){ WEEK_EDIT = null; delete WEEK_DRAFTS[id]; renderCardAnimated(id); }
+async function saveCaptionEdit(id){
+  const capEl = document.getElementById("cap-" + id), fcEl = document.getElementById("fc-" + id);
+  if (!capEl || !fcEl) return;
+  const caption = capEl.value, firstComment = fcEl.value;
+  const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
+    "savestat-" + id,
+    `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
+  if (ok){ WEEK_EDIT = null; delete WEEK_DRAFTS[id]; renderCardAnimated(id); }
+}
+// ---------- video popup player (, Dec 10 2026) ----------
+// Tap the thumbnail/play button: the video pops up in the middle of the
+// screen and plays, caption underneath, so can match video to
+// caption and edit the caption right there.
+// Playable source, in order:
+//  1. a direct video_url/file_url on the row, if one is ever stored;
+//  2. posted videos: YouTube embed (ID from the row / known links);
+//  3. scheduled/Library videos: the actual MP4 from the PRIVATE
+//     private library repo, fetched with own GitHub key
+//     (already in the app for schedule saves) via the Contents API,
+//     played from a blob URL, cached for the session. A scheduled
+//     YouTube video is private until it publishes, so its embed will
+//     not play -- the library file is the real source. The key is only
+//     sent to api.github.com, never put in a URL or shown.
+//  4. no source: big thumbnail + honest "not linked yet", never fake play.
+const LIB_REPO_NAME = "people-tells-library";
+const LIB_CACHE = new Map();   // file -> blob URL, this session only
+let LIB_TREE = null;           // cached file listing of the library repo
+let PLAYER_ID = null, PLAYER_ABORT = null, PLAYER_SEQ = 0;
+function playerSource(v){
+  const direct = String(v.video_url || v.file_url || "").trim();
+  if (/^https?:\/\//.test(direct)) return {kind:"direct", url:direct};
+  const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+  const yt = youtubeId(v);
+  if (allPosted && yt) return {kind:"youtube", id:yt};
+  if (v.file || v.library_path) return {kind:"library", file:v.file || "", path:v.library_path || ""};
+  if (yt) return {kind:"youtube", id:yt};
+  return {kind:"none"};
+}
+async function fetchLibraryVideo(v, onProgress, signal){
+  const file = v.file || "";
+  if (file && LIB_CACHE.has(file)) return LIB_CACHE.get(file);
+  const token = store.get("phq_token"), repo = repoInfo();
+  const owner = repo.split("/")[0];
+  if (!token || !owner) throw new Error("No GitHub key on this device yet — add it in Settings (Update keys), then tap play again. The video file sits in your private library, so Post HQ needs your key to fetch it.");
+  const libRepo = owner + "/" + LIB_REPO_NAME;
+  const gh = (path, accept) => fetch(`https://api.github.com/repos/${libRepo}${path}`,
+    {signal, headers:{Authorization:`Bearer ${token}`, Accept:accept || "application/vnd.github+json"}});
+  let path = v.library_path || "", size = 0;
+  if (!path){
+    if (!LIB_TREE){
+      const r = await gh("/git/trees/HEAD?recursive=1");
+      if (r.status === 404 || r.status === 403) throw new Error("Post HQ could not open your private library (" + LIB_REPO_NAME + "). Your GitHub key probably only has access to the post-hq repo — in the key's settings on GitHub, add " + LIB_REPO_NAME + " with Contents: Read, then tap play again.");
+      if (!r.ok) throw new Error("GitHub said " + r.status + " listing your private library.");
+      const doc = await r.json();
+      LIB_TREE = (Array.isArray(doc.tree) ? doc.tree : []).filter(x => x.type === "blob");
+    }
+    const hit = LIB_TREE.find(x => x.path === file || x.path.endsWith("/" + file));
+    if (!hit){ LIB_TREE = null; throw new Error("“" + file + "” was not found in your private library (" + LIB_REPO_NAME + ") yet, so there is no video file to play. Once the file is in the library, this button will play it."); }
+    path = hit.path; size = hit.size || 0;
+  }
+  if (size > 100 * 1024 * 1024) throw new Error("That video file is over GitHub's 100 MB limit for fetching this way, so it cannot play here yet.");
+  const enc = path.split("/").map(encodeURIComponent).join("/");
+  const r = await gh("/contents/" + enc, "application/vnd.github.raw");
+  if (r.status === 404 || r.status === 403) throw new Error("Post HQ could not fetch the video from your private library. Your GitHub key may need " + LIB_REPO_NAME + " added with Contents: Read — then tap play again.");
+  if (!r.ok) throw new Error("GitHub said " + r.status + " fetching the video file.");
+  let blob;
+  const total = Number(r.headers.get("content-length")) || size || 0;
+  if (r.body && r.body.getReader && onProgress){
+    const reader = r.body.getReader(), chunks = []; let got = 0;
+    for (;;){
+      const {done, value} = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      onProgress(total ? Math.min(99, Math.round(got / total * 100)) : 0, got);
+    }
+    blob = new Blob(chunks, {type:"video/mp4"});
+  } else blob = await r.blob();
+  if (!blob.size) throw new Error("The video file came back empty, so there is nothing to play.");
+  const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], {type:"video/mp4"}));
+  if (file) LIB_CACHE.set(file, url);
+  return url;
+}
+function playerCaptionHtml(v, editing){
+  const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+  const links = ORDER.map(p => { const u = platformUrl(v,p); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Open on ${P[p]} ↗</a>` : ""; }).join("");
+  if (editing) return `
+    <div class="fclabel" style="margin-top:0">Caption</div>
+    <textarea class="capedit" id="mcap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(v.caption || "")}</textarea>
+    <div class="fclabel">First comment</div>
+    <textarea class="capedit" id="mfc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
+    <div class="capbtns"><button type="button" class="btn small" onclick="savePlayerCaption('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="playerEdit('${v.id}',false)">Cancel</button></div>
+    <div class="savestat" id="mstat-${v.id}"></div>
+    <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on the platforms.</div>`;
+  return `
+    <div class="fclabel" style="margin-top:0">Caption</div>
+    <div class="captext full">${v.caption ? notifHtml(v.caption) : "No caption yet."}</div>
+    ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
+    ${allPosted ? "" : `<div class="capbtns"><button type="button" class="btn quiet small" onclick="playerEdit('${v.id}',true)">Edit caption</button></div>`}
+    ${links ? `<div class="vlinks">${links}</div>` : ""}`;
+}
+function playerEdit(id, on){
+  const v = schedVideos().find(x => x.id === id), body = $("#playerBody");
+  if (!v || !body) return;
+  body.innerHTML = playerCaptionHtml(v, on);
+  if (on){ autoGrow(document.getElementById("mcap-" + id)); autoGrow(document.getElementById("mfc-" + id)); }
+}
+async function savePlayerCaption(id){
+  const capEl = document.getElementById("mcap-" + id), fcEl = document.getElementById("mfc-" + id);
+  if (!capEl || !fcEl) return;
+  const caption = capEl.value, firstComment = fcEl.value;
+  const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
+    "mstat-" + id,
+    `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
+  if (ok){ render(); playerEdit(id, false); }  // video keeps playing; caption below is fresh
+}
+function playerKey(e){ if (e.key === "Escape") closePlayer(); }
+function closePlayer(){
+  const wrap = $("#playerWrap"); if (!wrap) return;
+  const backTo = wrap.dataset.returnId;
+  PLAYER_SEQ++; PLAYER_ID = null;
+  if (PLAYER_ABORT){ try { PLAYER_ABORT.abort(); } catch(e){} PLAYER_ABORT = null; }
+  const vid = wrap.querySelector("video");
+  if (vid){ try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch(e){} }
+  wrap.remove();
+  if (!$("#notifWrap") && !$("#notifDetail") && !$("#calSheet")) unlockNotifScroll();
+  document.removeEventListener("keydown", playerKey);
+  if (backTo){ const btn = document.querySelector(`.wthumb-btn[data-play="${CSS.escape(backTo)}"]`); if (btn) btn.focus({preventScroll:true}); }
+}
+async function openPlayer(id){
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
+  closePlayer();
+  PLAYER_ID = id;
+  const seq = ++PLAYER_SEQ;
+  const thumb = videoThumb(v);
+  const poster = msg => thumb
+    ? `<div class="vposter" style="background-image:url('${esc(thumb)}')">${msg ? `<div class="vmsg">${esc(msg)}</div>` : ""}</div>`
+    : `<div class="vposter vposter-empty"><span>${esc((v.title||"?").trim().charAt(0).toUpperCase() || "?")}</span>${msg ? `<div class="vmsg">${esc(msg)}</div>` : ""}</div>`;
+  const wrap = document.createElement("div");
+  wrap.className = "vwrap"; wrap.id = "playerWrap"; wrap.dataset.returnId = id;
+  wrap.innerHTML = `<div class="vsheet" role="dialog" aria-modal="true" aria-label="Video: ${esc(v.title)}">
+    <div class="vhead"><span class="vtitle2">${esc(v.title)}</span>
+      <button type="button" class="vclose" id="playerClose" aria-label="Close video">✕</button></div>
+    <div class="vstage" id="playerStage">${poster("Loading video…")}</div>
+    <div class="vbody" id="playerBody">${playerCaptionHtml(v, false)}</div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", playerKey);
+  document.addEventListener("keydown", playerKey);
+  wrap.addEventListener("click", e => { if (e.target === wrap) closePlayer(); });
+  $("#playerClose").onclick = closePlayer;
+  $("#playerClose").focus({preventScroll:true});
+  const stage = () => $("#playerStage");
+  const stillOpen = () => seq === PLAYER_SEQ && PLAYER_ID === id && !!stage();
+  const showVideo = src => {
+    if (!stillOpen()) return;
+    stage().innerHTML = `<div class="vframe"><video controls playsinline preload="auto" ${thumb ? `poster="${esc(thumb)}"` : ""} src="${esc(src)}"></video></div>`;
+    const vid = stage().querySelector("video");
+    const play = vid.play();
+    if (play && play.catch) play.catch(() => { vid.muted = true; const p2 = vid.play(); if (p2 && p2.catch) p2.catch(()=>{}); });
+  };
+  const showYouTube = ytId => {
+    if (!stillOpen()) return;
+    stage().innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&playsinline=1&rel=0" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  };
+  const src = playerSource(v);
+  try {
+    if (src.kind === "direct") showVideo(src.url);
+    else if (src.kind === "youtube") showYouTube(src.id);
+    else if (src.kind === "library"){
+      PLAYER_ABORT = ("AbortController" in window) ? new AbortController() : null;
+      const url = await fetchLibraryVideo(v, pct => {
+        if (stillOpen()) stage().innerHTML = poster(pct ? `Loading video… ${pct}%` : "Loading video…");
+      }, PLAYER_ABORT ? PLAYER_ABORT.signal : undefined);
+      showVideo(url);
+    } else if (stillOpen()){
+      stage().innerHTML = poster("Video file not linked yet — once this video is in your private library or posted on YouTube, this button will play it here.");
+    }
+  } catch(e){
+    if (!stillOpen() || (e && e.name === "AbortError")) return;
+    // Library fetch failed but YouTube already has it public: play that.
+    const yt = youtubeId(v);
+    if (yt && effStatus(v,"youtube") === "posted"){ showYouTube(yt); return; }
+    stage().innerHTML = poster(e.message || "The video could not be loaded.");
+  }
+}
+// Date/time sheet, split (, Dec 10 2026): a platform pill opens a
+// TIME-only picker for that platform (date untouched); the date label at
+// the card's top-right opens a DATE-only picker for the whole video
+// (every platform keeps its own time). Full-screen with sticky Back
+// header + sticky Save/Cancel footer, like notifications, so the way
+// out is always on screen.
+function calKey(e){ if (e.key === "Escape") closeCalSheet(); }
+function closeCalSheet(){
+  const el = $("#calSheet"); if (!el) return;
+  const backTo = el.dataset.returnId, backPlatform = el.dataset.returnPlatform;
+  el.remove();
+  if (!$("#notifWrap") && !$("#notifDetail")) unlockNotifScroll();
+  document.removeEventListener("keydown", calKey);
+  if (backTo){
+    const pill = backPlatform && document.querySelector(`.wcard[data-vid="${CSS.escape(backTo)}"] [data-time-edit="${CSS.escape(backPlatform)}"]`);
+    const btn = pill || document.querySelector(`.datebtn[data-cal="${CSS.escape(backTo)}"]`);
+    if (btn) btn.focus({preventScroll:true});
+  }
+}
+function openCalSheet(id, focusPlatform){
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
+  // Facebook is a mirror of the Meta/Instagram slot: editing its cell
+  // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
+  // no fake platforms.facebook entry is ever created.
+  const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
+  // Tapping a platform pill edits ONLY that platform's TIME (,
+  // Dec 10): YouTube pill -> YouTube time picker only, no date shown.
+  // The date label (no platform) edits ONLY the video's date.
+  const single = focusP && SCHED_ORDER.includes(focusP) ? focusP : null;
+  const singleLabel = focusPlatform === "facebook" ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
+  const dateLabel = iso => new Date(iso).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","");
+  // Platforms whose date may move: never a posted one (that's history).
+  const movable = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted");
+  const movableTimes = movable.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort();
+  const videoDate = movableTimes.length ? toLocalInput(movableTimes[0]).slice(0,10) : todayKey();
+  const old = $("#calSheet"); if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "ndetailwrap"; wrap.id = "calSheet"; wrap.dataset.returnId = id;
+  if (focusPlatform) wrap.dataset.returnPlatform = focusPlatform;
+  const rows = single
+    ? (() => { const s = (v.platforms||{})[single] || {}; const es = effStatus(v,single);
+        return `<div class="calrow calrow-focus" id="calrow-${v.id}-${single}">${pf(single)}
+          <div class="calwhen">${P[single]} ${es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(dateLabel(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
+          <input id="caltime-${v.id}-${single}" type="time" value="${s.time ? toLocalInput(s.time).slice(11,16) : ""}" aria-label="${P[single]} time">
+        </div>`; })()
+    : `<div class="calrow calrow-focus" id="calrow-${v.id}-date">
+          <div class="calwhen">${movable.map(p => { const t = (v.platforms[p]||{}).time; return P[p] + (t ? " " + esc(fmtTime(t)) : " no time set"); }).join(" · ")}</div>
+          <input id="caldate-${v.id}" type="date" value="${videoDate}" aria-label="Video date">
+        </div>`;
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${single ? esc(singleLabel) + " time" : "Video date"} for ${esc(v.title)}">
+    <div class="ndetailhead">
+      <button type="button" class="nback" id="calBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
+      <span class="dtitle">${esc(v.title)}</span>
+    </div>
+    <div class="ndetailbody">
+      <h2>${single ? esc(singleLabel) + " time" : "Video date"}</h2>
+      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>${single ? "Time only — the date stays as it is. Saving updates just the " + esc(singleLabel) + " time in the master schedule, then run the scheduling script on your laptop to apply it." : "Date only — every platform keeps its own time. Saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms."}</div>
+      ${rows}
+      <div class="savestat" id="calstat-${v.id}"></div>
+    </div>
+    <div class="ndetailfoot">
+      <button type="button" class="ncancel" id="calCancel">Cancel</button>
+      <button type="button" class="nsave" id="calSave" hidden disabled>Save changes</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", calKey);
+  document.addEventListener("keydown", calKey);
+  $("#calBack").onclick = closeCalSheet;
+  $("#calCancel").onclick = closeCalSheet;
+  $("#calSave").onclick = () => saveCalTimes(id, single);
+  // Save changes appears only after the time/date actually changes
+  // (, Dec 10): hidden before, and hidden again if reverted.
+  const calInputs = [document.getElementById(single ? `caltime-${id}-${single}` : `caldate-${id}`)].filter(Boolean);
+  const calOriginal = calInputs.map(el => el.value);
+  const syncCalSave = () => {
+    const changed = calInputs.some((el, i) => el.value !== calOriginal[i]);
+    const btn = $("#calSave");
+    btn.hidden = !changed;
+    btn.disabled = !changed;
+  };
+  calInputs.forEach(el => { el.addEventListener("input", syncCalSave); el.addEventListener("change", syncCalSave); });
+  syncCalSave();
+  const input = calInputs[0];
+  const row = document.getElementById(single ? `calrow-${id}-${single}` : `calrow-${id}-date`);
+  if (row) row.scrollIntoView({block:"center"});
+  if (input) input.focus({preventScroll:true}); else $("#calBack").focus({preventScroll:true});
+}
+async function saveCalTimes(id, onlyPlatform){
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
+  const times = {};
+  if (onlyPlatform){
+    // Time only: keep the platform's existing date exactly as it was
+    // (fall back to the video's date, then today, if none was set).
+    const el = document.getElementById(`caltime-${id}-${onlyPlatform}`);
+    if (!el || !el.value){ toast("No time set — pick a time first.", true); return; }
+    const cur = (v.platforms[onlyPlatform]||{}).time;
+    const anyTime = SCHED_ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0];
+    const datePart = cur ? toLocalInput(cur).slice(0,10) : anyTime ? toLocalInput(anyTime).slice(0,10) : todayKey();
+    times[onlyPlatform] = fromLocalInput(`${datePart}T${el.value}`);
+  } else {
+    // Date only: move every not-yet-posted platform to the new date,
+    // each keeping its own time. Posted platforms never move.
+    const el = document.getElementById(`caldate-${id}`);
+    if (!el || !el.value){ toast("No date set — pick a date first.", true); return; }
+    for (const p of SCHED_ORDER){
+      if (effStatus(v,p) === "posted") continue;
+      const cur = (v.platforms[p]||{}).time;
+      if (cur) times[p] = fromLocalInput(`${el.value}T${toLocalInput(cur).slice(11,16)}`);
+    }
+    if (!Object.keys(times).length){ toast("No platform times set yet — set a time first, then the date can move.", true); return; }
+  }
+  const targets = Object.keys(times);
+  // Past-time guard: a past slot would instantly read as "posted" by
+  // clock truth even though nothing was scheduled. Refuse it plainly.
+  const past = targets.filter(p => Date.parse(times[p]) <= Date.now());
+  if (past.length){
+    const msg = "That time is already past (" + past.map(p => P[p] + " " + fmtDay(times[p]) + " " + fmtTime(times[p])).join(", ") + "). Pick a future time — nothing was saved.";
+    const stat = document.getElementById("calstat-" + id);
+    if (stat){ stat.textContent = msg; stat.className = "savestat bad"; }
+    toast(msg, true);
+    return;
+  }
+  const ok = await saveScheduleChange(id, v => {
+      v.platforms = v.platforms || {};
+      for (const p of targets){
+        if ((v.platforms[p]||{}).status === "posted") continue;
+        v.platforms[p] = v.platforms[p] || {status:"scheduled", post_id:null, url:null};
+        v.platforms[p].time = times[p];
+      }
+    }, "calstat-" + id,
+    onlyPlatform
+      ? `Saved. ${id} ${P[onlyPlatform]} time is updated in the master schedule — run the scheduling script on your laptop to apply it.`
+      : `Saved. ${id} date is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
+  if (ok){ closeCalSheet(); render(true); }
+}
+
+async function requestSchedule(){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo){ toast("No GitHub key on this device. Add it in Settings (Update keys) first.", true); return; }
+  if (!confirm("Schedule the rest of the week now? Your laptop must be on and awake — its watcher will read the Library sheet and schedule only what changed.")) return;
+  toast("Sending schedule request…");
+  try {
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    const body = {requested_at:new Date().toISOString(), week:(SCHED&&SCHED.week_start)||null, source:"post-hq-app"};
+    let r;
+    for (let attempt=0; attempt<3; attempt++){
+      let sha; const cur = await gh("/contents/schedule-request.json");
+      if (cur.ok) sha = (await cur.json()).sha;
+      r = await gh("/contents/schedule-request.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule request", content:b64utf8(JSON.stringify(body,null,2)+"\n"), ...(sha?{sha}:{})})});
+      if (r.status !== 409) break; // file changed under us: re-read sha and retry
+    }
+    if (!r.ok) throw new Error("GitHub said " + r.status);
+    toast("Schedule request sent. Keep your laptop on — the watcher picks it up within a minute and schedules only what changed.");
+  } catch(e){ toast("Request NOT sent: " + e.message, true); }
+}
+
+// ---------- decrypt (matches fetch/lockbox.py) ----------
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function unlockBox(text, password){
+  const box = JSON.parse(text);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt:b64(box.salt), iterations:box.iter||250000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(box.iv)}, key, b64(box.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+
+// ---------- key vault: keys encrypted with the Post HQ password, stored in the repo ----------
+const b64e = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function lockBox(obj, password){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:250000, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["encrypt"]);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({salt:b64e(salt), iv:b64e(iv), iter:250000, data:b64e(ct)});
+}
+async function saveVault(quiet){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!PASSWORD || !token || !repo) return false;
+  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_tt_refresh:store.get("phq_tt_refresh"), phq_ignored:store.get("phq_ignored"), phq_notif_read:JSON.stringify(notifIds("phq_notif_read")), phq_notif_cleared:JSON.stringify(notifIds("phq_notif_cleared"))};
+  try {
+    const text = await lockBox(keys, PASSWORD);
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    let r;
+    for (let attempt=0; attempt<3; attempt++){
+      let sha;
+      const cur = await gh("/contents/vault.enc");
+      if (cur.ok) sha = (await cur.json()).sha;
+      r = await gh("/contents/vault.enc", {method:"PUT", body: JSON.stringify({message:"Update encrypted key vault", content:btoa(text), ...(sha?{sha}:{})})});
+      if (r.status !== 409) break; // vault changed under us: re-read sha and retry
+    }
+    if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write permission for the post-hq repo." : "GitHub said " + r.status);
+    if (!quiet) toast("Keys locked in your vault. Any device: open Post HQ, enter your password, keys come back.");
+    return true;
+  } catch(e){ toast("Keys could not lock behind your password: " + e.message, true); return false; }
+}
+async function loadVault(){
+  if (!PASSWORD) return;
+  try {
+    const r = await fetch("vault.enc?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok){ if (store.get("phq_token")) saveVault(true); return; }
+    const keys = await unlockBox(await r.text(), PASSWORD);
+    for (const [k,v] of Object.entries(keys)) if (v && !["phq_ignored","phq_notif_read","phq_notif_cleared"].includes(k)) store.set(k, v);
+    if (keys.phq_ignored){ try { const merged = [...new Set([...JSON.parse(store.get("phq_ignored")||"[]"), ...JSON.parse(keys.phq_ignored)])]; store.set("phq_ignored", JSON.stringify(merged.slice(-1000))); } catch(e){} }
+    // Notification read/cleared: union-merge vault + this device, so a
+    // clear/read done in Safari sticks in the home-screen app (and after
+    // history is cleared), and vice versa. Never overwrite, never shrink.
+    let notifGrew = false;
+    for (const k of ["phq_notif_read","phq_notif_cleared"]){
+      let fromVault = []; try { fromVault = JSON.parse(keys[k] || "[]"); } catch(e){}
+      if (!Array.isArray(fromVault)) fromVault = [];
+      const before = notifIds(k);
+      const merged = setNotifIds(k, [...before, ...fromVault]);
+      if (merged.length > fromVault.length) notifGrew = true;
+    }
+    updateBell();
+    if ($("#notifWrap") && !$("#notifDetail")) openNotifs();
+    if (notifGrew && store.get("phq_token")) saveVault(true);
+    if (store.get("phq_tt_token") && !TT.user) loadTikTok();
+    render();
+  } catch(e){}
+}
+
+function repoInfo(){
+  const saved = store.get("phq_repo");
+  if (saved) return saved;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  return m && seg ? `${m[1]}/${seg}` : "";
+}
+
+async function loadData(text){
+  if (!text){
+    const r = await fetch("data/dashboard.enc?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok) throw new Error("No numbers yet. Run the update once on GitHub (see README).");
+    text = await r.text();
+  }
+  DATA = await unlockBox(text, PASSWORD);
+  recordFollowers();
+  render();
+}
+
+async function tryUnlock(pw, remember){
+  PASSWORD = pw;
+  try {
+    await loadData();
+    if (remember) store.set("phq_pw", pw);
+    loadVault(); loadSchedule(); loadAnnouncements();
+    $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
+  } catch(e){
+    PASSWORD = null;
+    $("#pwErr").textContent = e.name === "OperationError" ? "That password didn't open it. Try again." : e.message;
+    store.del("phq_pw");
+    $("#lock").classList.remove("hidden"); $("#app").classList.add("hidden");
+  }
+}
+
+let toastTimer;
+function toast(msg, bad){
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div");
+  t.className = "toast" + (bad ? " bad" : ""); t.setAttribute("role", "status"); t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), bad ? 6000 : 3000);
+}
+
+// ---------- refresh via GitHub Actions ----------
+async function refresh(quietArg){
+  loadAnnouncements(); // fresh announcements on every manual refresh
+  const quiet = quietArg === true; // auto-refresh: same logic, no toasts / no Settings yank
+  const token = store.get("phq_token"), repo = repoInfo();
+  const btn = $("#refreshBtn");
+  if (btn.disabled) return false; // a refresh (manual or auto) is already running
+  if (!token || !repo){ if (!quiet){ go("settings"); toast("Add your GitHub key here to use Refresh."); } return false; }
+  const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json", ...(opt.headers||{})}});
+  btn.disabled = true; btn.classList.add("busy"); if (!quiet) toast("Getting fresh numbers. This takes about a minute.");
+  try {
+    const started = Date.now() - 5000;
+    const d = await gh("/actions/workflows/refresh.yml/dispatches", {method:"POST", body: JSON.stringify({ref:"main"})});
+    if (d.status !== 204) throw new Error(d.status === 401 ? "GitHub didn't accept your key. Paste it again in Settings." : `GitHub said ${d.status}. Check your key in Settings.`);
+    let run = null;
+    for (let i = 0; i < 60; i++){
+      await new Promise(r => setTimeout(r, i < 3 ? 4000 : 5000));
+      const runs = await (await gh("/actions/workflows/refresh.yml/runs?event=workflow_dispatch&per_page=3")).json();
+      run = (runs.workflow_runs||[]).find(r => new Date(r.created_at) >= started);
+      if (run && run.status === "completed") break;
+    }
+    if (!run || run.status !== "completed") throw new Error("Still updating on GitHub. Try again in a minute.");
+    if (run.conclusion !== "success") throw new Error("The update didn't finish. Open GitHub, then Actions, to see why.");
+    const f = await gh("/contents/data/dashboard.enc?ref=main", {headers:{Accept:"application/vnd.github.raw"}});
+    await loadData(f.ok ? await f.text() : null);
+    await loadSchedule();
+    LAST_CHECK = new Date();
+    render();
+    if (!quiet) toast("Numbers updated.");
+    btn.disabled = false; btn.classList.remove("busy");
+    return true;
+  } catch(e){ if (!quiet) toast(e.message, true); }
+  btn.disabled = false; btn.classList.remove("busy");
+  return false;
+}
+
+// ---------- data helpers ----------
+const brand = () => DATA.brands[BRAND] || DATA.brands[0];
+function slots(){
+  const out = [];
+  // The master schedule is the boss: Week edits must show on Today too.
+  // The dashboard file's schedule is only a fallback before schedule.json loads.
+  for (const v of schedVideos())
+    for (const p of SCHED_ORDER){ const s = (v.platforms||{})[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
+      status: effStatus(v,p)}); }
+  if (!out.length) for (const item of brand().schedule || [])
+    for (const p of SCHED_ORDER){ const s = item.platforms[p]; if (s && s.time) out.push({...s, platform:p, title:item.title}); }
+  return out.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
+}
+function stateText(s){
+  const base = STATUS[s.status] || s.status;
+  if (s.status === "posted" && s.stats && s.stats.views != null) return `${base}, ${fmtN(s.stats.views)} views`;
+  return base;
+}
+
+// Merge each story's posts across platforms by title, so one Leo story shows its total reach.
+function stories(){
+  const b = brand(), list = [];
+  for (const p of ORDER) for (const post of ((b.platforms[p]||{}).posts||[])){
+    const key = norm(post.title).slice(0, 40), hay = norm(post.title + " " + (post.text||""));
+    let s = list.find(x => key && (x.key === key || hay.includes(x.key) || x.hay.includes(key)));
+    if (!s){ s = {key, hay, title: post.title, thumb: post.thumb, at: post.published_at, per: {}}; list.push(s); }
+    if (!s.per[p]) s.per[p] = post;
+    if (p === "youtube"){ s.title = post.title; s.thumb = post.thumb || s.thumb; }
+    if (!s.thumb && post.thumb) s.thumb = post.thumb;
+    if ((post.published_at||"") > (s.at||"")) s.at = post.published_at;
+  }
+  // TikTok stats come live from Login Kit, not the dashboard file — merge them in too.
+  for (const v of (typeof TT !== "undefined" ? TT.videos : [])){
+    const post = {title:v.title, views:v.view_count, likes:v.like_count, comments:v.comment_count, url:v.share_url, thumb:v.cover_image_url, published_at:v.create_time ? new Date(v.create_time*1000).toISOString() : ""};
+    const key = norm(post.title).slice(0,40), hay = norm(post.title);
+    let s2 = list.find(x => key && (x.key === key || hay.includes(x.key) || x.hay.includes(key)));
+    if (!s2){ s2 = {key, hay, title:post.title, thumb:post.thumb, at:post.published_at, per:{}}; list.push(s2); }
+    s2.per.tiktok = post; // live TikTok data beats any stale dashboard entry
+    if ((post.published_at||"") > (s2.at||"")) s2.at = post.published_at;
+    if (!s2.thumb && post.thumb) s2.thumb = post.thumb;
+  }
+  for (const s of list){
+    s.views = ORDER.reduce((n,p) => n + ((s.per[p]||{}).views || 0), 0);
+    s.likes = ORDER.reduce((n,p) => n + ((s.per[p]||{}).likes || 0), 0);
+    s.comments = ORDER.reduce((n,p) => n + ((s.per[p]||{}).comments || 0), 0);
+  }
+  return list.sort((a,b) => (b.at||"").localeCompare(a.at||""));
+}
+function shareBar(parts){
+  // Bar segments match the platform icon colours (, Dec 10 2026):
+  // YouTube red, Instagram solid pink (: no gradient in the bar),
+  // TikTok cyan-green, Facebook blue. Scoped here so --yt/--ig/--tt
+  // (follower graph lines, card tints) and the IG logo/mark gradients stay.
+  const BAR = {youtube:"#FF0000", instagram:"#D62976", tiktok:"#25F4EE", facebook:"#1877F2"};
+  const total = parts.reduce((n,x) => n + x.v, 0);
+  if (!total) return `<div class="share"></div>`;
+  return `<div class="share" role="img" aria-label="${parts.map(x=>`${P[x.p]} ${fmtN(x.v)}`).join(", ")}">${parts.filter(x=>x.v).map(x => `<i style="width:${(x.v/total*100).toFixed(1)}%;background:${BAR[x.p]||"var(--tt)"}"></i>`).join("")}</div>`;
+}
+
+// ---------- follower growth history ----------
+// : tap a follower card, see a graph of the count over
+// time. History is shared in schedule.json (follower_history) so every
+// device sees the same graph; this device also keeps a local copy and
+// merges the two. The laptop scheduler carries the field forward on sync.
+// Seed points are real recorded counts (Dec 7-9 2026 readings); live
+// points are appended on every refresh, deduped (new point only when the
+// count changed or the last point is over an hour old), capped at 500.
+let FGRAPH = null;
+const FHIST_SEED = {
+  youtube:   [{at:"2026-12-07T12:00:00-04:00",count:50},{at:"2026-12-08T08:00:00-04:00",count:50},{at:"2026-12-09T12:00:00-04:00",count:51}],
+  instagram: [{at:"2026-12-07T12:00:00-04:00",count:821},{at:"2026-12-08T08:00:00-04:00",count:845},{at:"2026-12-09T12:00:00-04:00",count:874}],
+  tiktok:    [{at:"2026-12-07T12:00:00-04:00",count:31},{at:"2026-12-08T08:00:00-04:00",count:33},{at:"2026-12-09T12:00:00-04:00",count:34}],
+  facebook:  [{at:"2026-12-10T10:37:00-04:00",count:103}]
+};
+const fhClean = list => (Array.isArray(list) ? list : [])
+  .filter(x => x && x.at && Number.isFinite(+x.count) && !isNaN(Date.parse(x.at)))
+  .map(x => ({at:new Date(x.at).toISOString(), count:+x.count}));
+function fhMerge(...lists){
+  const byKey = new Map();
+  for (const list of lists) for (const pt of fhClean(list)) byKey.set(pt.at + "|" + pt.count, pt);
+  return [...byKey.values()].sort((a,b) => a.at.localeCompare(b.at)).slice(-500);
+}
+function fhLocal(){
+  try { return JSON.parse(store.get("phq_follower_history") || "{}"); } catch(e){ return {}; }
+}
+function followerHistory(p){
+  const shared = (SCHED && SCHED.follower_history) || {};
+  return fhMerge(FHIST_SEED[p], shared[p], fhLocal()[p]);
+}
+function currentFollowers(p){
+  const d = (brand().platforms[p]) || {};
+  if (d.ok && d.account && d.account.followers != null) return +d.account.followers;
+  if (p === "tiktok" && typeof TT !== "undefined" && TT.user && TT.user.follower_count != null) return +TT.user.follower_count;
+  return null;
+}
+let FH_SYNCING = false;
+function recordFollowers(){
+  if (!DATA) return;
+  const local = fhLocal(); let changed = false;
+  for (const p of ORDER){
+    const count = currentFollowers(p);
+    if (count == null || !Number.isFinite(count)) continue;
+    const hist = followerHistory(p), last = hist[hist.length-1];
+    if (last && last.count === count && Date.now() - Date.parse(last.at) < 3600e3) continue;
+    local[p] = fhMerge(hist, [{at:new Date().toISOString(), count}]);
+    changed = true;
+  }
+  if (changed){
+    store.set("phq_follower_history", JSON.stringify(local));
+    fhSyncShared();
+  }
+}
+// Push merged history into schedule.json on GitHub (throttled: at most one
+// write per 30 min; merges into the freshest online copy so schedule edits
+// and notifications are never clobbered). Silent on failure — the local
+// copy still drives the graph on this device.
+async function fhSyncShared(){
+  if (FH_SYNCING) return;
+  if (!store.get("phq_token") || !repoInfo() || !PASSWORD) return;
+  const lastSync = +(store.get("phq_fh_synced") || 0);
+  if (Date.now() - lastSync < 1800e3) return;
+  FH_SYNCING = true;
+  try {
+    let changed = false;
+    await updateScheduleDoc(doc => {
+      doc.follower_history = doc.follower_history || {};
+      for (const p of ORDER){
+        // Merge freshest online points with this device's — never
+        // overwrite another device's history with a stale local copy.
+        const merged = fhMerge(doc.follower_history[p], followerHistory(p));
+        if (JSON.stringify(merged) !== JSON.stringify(fhClean(doc.follower_history[p]))) changed = true;
+        doc.follower_history[p] = merged;
+      }
+    }, "Post HQ: follower history");
+    store.set("phq_fh_synced", String(Date.now()));
+  } catch(e){} finally { FH_SYNCING = false; }
+}
+function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(true); }
+// Time ranges for the graph (, Dec 10 2026). Default 7D; the choice is
+// remembered on this device. Ranges anchor to the latest recorded point,
+// so a stale count still shows its last 24h/7d of data instead of blank.
+const FRANGES = [["24h","24H",864e5,"in 24 hours"],["7d","7D",7*864e5,"in 7 days"],["30d","30D",30*864e5,"in 30 days"],["all","All",Infinity,"all time"]];
+let FRANGE = FRANGES.some(r => r[0] === store.get("phq_fgraph_range")) ? store.get("phq_fgraph_range") : "7d";
+function setFRange(r){ if (!FRANGES.some(x => x[0] === r)) return; FRANGE = r; store.set("phq_fgraph_range", r); render(true); }
+function fhRange(pts){
+  const [, , ms, label] = FRANGES.find(r => r[0] === FRANGE) || FRANGES[1];
+  const end = pts.length ? Date.parse(pts[pts.length-1].at) : Date.now();
+  const cutoff = ms === Infinity ? -Infinity : end - ms;
+  let base = null; // last point at/before the cutoff = count when range began
+  for (const pt of pts) if (Date.parse(pt.at) <= cutoff) base = pt;
+  const inRange = pts.filter(pt => Date.parse(pt.at) > cutoff);
+  // Draw from the baseline (clamped to the left edge) so the line enters
+  // the range instead of starting mid-air.
+  const draw = base && inRange.length ? [base, ...inRange] : (inRange.length ? inRange : pts.slice(-1));
+  const fmtD = at => new Date(at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
+  // Delta is only "in 7 days" when history actually covers the range;
+  // shorter history says so honestly ("since Dec 7").
+  const covered = !!base && cutoff - Date.parse(base.at) <= ms;
+  const deltaLabel = FRANGE === "all" ? (pts.length ? "since " + fmtD(pts[0].at) : label)
+    : covered ? label : "since " + fmtD((base || pts[0]).at);
+  return {ms, cutoff, end, base, inRange, draw, deltaLabel, fmtD};
+}
+function fhDelta(pts, range){
+  if (pts.length < 2) return "";
+  const latest = pts[pts.length-1];
+  const base = range.base || range.inRange[0] || pts[0];
+  if (base === latest) return `<span class="delta flat">0 ${range.deltaLabel}</span>`;
+  const d = latest.count - base.count;
+  const cls = d > 0 ? "up" : d < 0 ? "down" : "flat";
+  const sign = d > 0 ? "+" : "";
+  return `<span class="delta ${cls}">${sign}${d} ${range.deltaLabel}</span>`;
+}
+function followerGraph(p){
+  const pts = followerHistory(p);
+  const cur = currentFollowers(p);
+  const latest = cur != null ? cur : (pts.length ? pts[pts.length-1].count : null);
+  const range = fhRange(pts);
+  const pills = `<div class="chips" role="group" aria-label="Graph time range">${FRANGES.map(([k,l]) =>
+    `<button type="button" class="chip" aria-pressed="${FRANGE===k}" onclick="setFRange('${k}')">${l}</button>`).join("")}</div>`;
+  let h = `<div class="fgraph t-${p}" role="region" aria-label="${P[p]} follower growth">
+    <div class="fhead">${pfLogo(p)}<span class="num">${latest == null ? "–" : fmtN(latest)}</span><span class="small">followers</span>
+    ${fhDelta(pts, range)}</div>${pills}`;
+  if (pts.length < 2){
+    h += `<div class="fnote">History starts today — the graph grows as the numbers update.</div></div>`;
+    return h;
+  }
+  const draw = range.draw;
+  if (draw.length < 2){
+    h += `<div class="fnote">Only one reading in this range so far — try 7D or All, or check back after the next refresh.</div></div>`;
+    return h;
+  }
+  const W = 320, H = 140, padL = 34, padR = 10, padT = 12, padB = 22;
+  const t1 = range.end;
+  const t0 = range.cutoff === -Infinity ? Date.parse(draw[0].at) : range.cutoff;
+  const span = Math.max(t1 - t0, 3600e3);
+  let lo = Math.min(...draw.map(x => x.count)), hi = Math.max(...draw.map(x => x.count));
+  const rawLo = lo, rawHi = hi;
+  if (hi === lo){ hi += 1; lo = Math.max(0, lo - 1); }
+  const pad = (hi - lo) * 0.15; hi += pad; lo = Math.max(0, lo - pad);
+  const X = at => padL + Math.min(1, Math.max(0, (Date.parse(at) - t0) / span)) * (W - padL - padR);
+  const Y = c => padT + (1 - (c - lo) / (hi - lo)) * (H - padT - padB);
+  const line = draw.map(pt => `${X(pt.at).toFixed(1)},${Y(pt.count).toFixed(1)}`).join(" ");
+  const area = `${padL},${H-padB} ${line} ${(W-padR).toFixed(1)},${H-padB}`;
+  const fmtD = range.fmtD;
+  const axisStart = FRANGE === "24h" ? fmtTime(new Date(t0).toISOString()) : fmtD(new Date(t0).toISOString());
+  const axisEnd = FRANGE === "24h" ? fmtTime(new Date(t1).toISOString()) : fmtD(new Date(t1).toISOString());
+  const base = range.base || range.inRange[0] || pts[0];
+  h += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${P[p]} followers from ${base.count} to ${pts[pts.length-1].count} ${range.deltaLabel}">
+    <polygon points="${area}" fill="var(--pc)" opacity="0.14"/>
+    <polyline points="${line}" fill="none" stroke="var(--pc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${draw.map(pt => `<circle cx="${X(pt.at).toFixed(1)}" cy="${Y(pt.count).toFixed(1)}" r="3.5" fill="var(--pc)"><title>${fmtD(pt.at)} ${fmtTime(pt.at)} — ${pt.count} followers</title></circle>`).join("")}
+    <text class="axis" x="${padL-4}" y="${Y(rawHi)+3}" text-anchor="end">${fmtN(rawHi)}</text>
+    <text class="axis" x="${padL-4}" y="${Y(rawLo)+3}" text-anchor="end">${fmtN(rawLo)}</text>
+    <text class="axis" x="${padL}" y="${H-6}">${axisStart}</text>
+    <text class="axis" x="${W-padR}" y="${H-6}" text-anchor="end">${axisEnd}</text>
+  </svg>
+  <div class="fnote">${base.count} → ${pts[pts.length-1].count} followers ${range.deltaLabel}. Tap a dot for its date and count.</div></div>`;
+  return h;
+}
+
+// ---------- views ----------
+function slotRow(s, cls){
+  const t = new Date(s.time);
+  const [hm, ap] = fmtTime(s.time).split(" ");
+  const link = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${pf(s.platform)}</a>` : pf(s.platform);
+  return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
+    <div class="titlerow"><span class="title">${esc(s.title)}</span><span class="state s-${s.status}">${esc(stateText(s))}</span></div>
+    <div class="row">${link}</div></div>`;
+}
+
+// Post counts include Facebook: it goes out via the Meta/Instagram share,
+// so a group with an Instagram slot but no Facebook slot of its own still
+// counts one Facebook post, mirroring the Instagram status. Counting only —
+// slots/timeline and SCHED_ORDER status logic are unchanged.
+function countSlots(g){
+  const ig = g.slots.find(s => s.platform === "instagram");
+  return ig && !g.slots.some(s => s.platform === "facebook")
+    ? [...g.slots, {platform:"facebook", status:ig.status}] : g.slots;
+}
+function groupRow(g, cls){
+  const [hm, ap] = fmtTime(g.time).split(" ");
+  const pills = ORDER.map(p => {
+    // Facebook mirrors Instagram (Meta share): show its pill with the
+    // Instagram slot's status; link only to a real Facebook slot URL.
+    const s = g.slots.find(s => s.platform === p) || (p === "facebook" ? g.slots.find(s => s.platform === "instagram") : null);
+    if (!s) return "";
+    const url = s.platform === p ? s.url : "";
+    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${pf(p)}</a>` : pf(p);
+  }).join("");
+  const counted = countSlots(g);
+  const nPosted = counted.filter(s => s.status === "posted").length;
+  const anyProblem = counted.some(s => isProblemStatus(s.status) || isProblem(s));
+  const anyScheduled = counted.some(s => s.status === "scheduled" || s.status === "upcoming" || s.status === "posting");
+  const state = nPosted === counted.length ? "Posted"
+    : anyProblem ? "Needs you"
+    : nPosted ? nPosted + " of " + counted.length + " posted"
+    : anyScheduled ? "Scheduled" : "Not scheduled";
+  const stCls = nPosted === counted.length ? "s-posted" : anyProblem ? "s-failed" : anyScheduled || nPosted ? "s-scheduled" : "";
+  return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
+    <div class="titlerow"><span class="title">${esc(g.title)}</span><span class="state ${stCls}">${state}</span></div>
+    <div class="row">${pills}</div></div>`;
+}
+
+function viewToday(){
+  const b = brand(), all = slots(), now = new Date().toISOString(), tk = todayKey();
+  const today = all.filter(s => dayKey(s.time) === tk);
+  const problems = all.filter(isProblem);
+  const nextOne = all.find(s => Date.parse(s.time) > Date.parse(now));
+  let h = warnBanner();
+
+  if (problems.length){
+    h += `<div class="attention"><b>${problems.length === 1 ? "1 post needs you" : problems.length + " posts need you"}</b>` +
+      problems.slice(0,4).map(s => `<p>${esc(s.title)}, ${P[s.platform]}, ${fmtDay(s.time)} ${fmtTime(s.time)}: ${s.status === "failed" ? "the scheduler couldn't schedule it." : "the time passed and the post isn't there."}</p>`).join("") + `</div>`;
+  }
+
+  const dp = Object.fromEntries(new Intl.DateTimeFormat("en-US", {weekday:"long", month:"long", day:"numeric", timeZone: tz()}).formatToParts(new Date(now)).map(p => [p.type, p.value]));
+  h += `<h1 class="dateline" aria-label="${esc(longDate(now))}"><span class="dow" aria-hidden="true">${esc(dp.weekday)}</span><span class="dmy" aria-hidden="true">${esc(dp.month)} <span class="dnum">${esc(dp.day)}</span></span></h1>`;
+  // Videos already posted today belong above the Now line, even when they
+  // were posted outside the master schedule (e.g. this morning's video).
+  const groups = [];
+  for (const s of today){
+    // One line per video, even when platforms posted at different times.
+    const g = groups.find(g => (s.id && g.id === s.id) || g.title === s.title);
+    if (g){ g.slots.push(s); if (Date.parse(s.time) < Date.parse(g.time)) g.time = s.time; }
+    else groups.push({title:s.title, time:s.time, id:s.id||"", slots:[s]});
+  }
+  for (const story of stories()){
+    const live = ORDER.filter(p => story.per[p] && story.per[p].published_at && dayKey(story.per[p].published_at) === tk);
+    if (!live.length) continue;
+    const sid = schedIdFor(story.title);
+    const title = firstLine(story.title);
+    let g = groups.find(g => (sid && g.id === sid) || norm(g.title) === norm(title) ||
+      (norm(g.title) && norm(title).includes(norm(g.title))) || (norm(title) && norm(g.title).includes(norm(title))));
+    if (!g){ g = {title, time:live.map(p => story.per[p].published_at).sort()[0], id:sid, slots:[]}; groups.push(g); }
+    for (const p of live){
+      const post = story.per[p];
+      const slot = g.slots.find(s => s.platform === p);
+      if (slot){ slot.status = "posted"; if (!slot.url) slot.url = post.url || ""; }
+      else g.slots.push({platform:p, status:"posted", url:post.url||"", time:post.published_at, title});
+    }
+  }
+  groups.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
+  if (groups.length){
+    const allSlots = groups.flatMap(countSlots);
+    const posted = allSlots.filter(s => s.status === "posted").length;
+    h += `<div class="sub dsub">${posted} of ${allSlots.length} posts out today</div><div class="rundown">`;
+    let nowDrawn = false, nextMarked = false;
+    for (const g of groups){
+      if (!nowDrawn && Date.parse(g.time) > Date.parse(now)){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
+      let cls = Date.parse(g.time) <= Date.parse(now) ? "past" : "";
+      if (g.slots.every(s => s.status === "posted")) cls += " posted";
+      else if (g.slots.some(s => isProblem(s) || isProblemStatus(s.status))) cls += " problem";
+      else if (g.slots.some(s => s.status === "scheduled" || s.status === "upcoming" || s.status === "posting" || s.status === "posted")) cls += " scheduled";
+      if (Date.parse(g.time) > Date.parse(now) && !nextMarked){ cls += " next"; nextMarked = true; }
+      h += groupRow(g, cls);
+    }
+    if (!nowDrawn) h += `<div class="now"><span>Now</span></div>`;
+    h += `</div>`;
+  } else {
+    h += `<div class="sub dsub">Nothing goes out today.</div>`;
+  }
+  if (nextOne && dayKey(nextOne.time) !== tk){
+    const same = all.filter(s => s.title === nextOne.title && Date.parse(s.time) > Date.parse(now));
+    h += `<h2>Up next</h2><div class="panel"><div class="small">${fmtDay(nextOne.time)}, ${fmtTime(nextOne.time)}</div><div style="font-weight:600;margin-top:2px">${esc(nextOne.title)}</div><div class="legend" style="margin-top:6px">${same.map(s => pf(s.platform)).join("")}</div></div>`;
+  } else if (!nextOne && !today.length){
+    h += `<div class="panel" style="margin-top:14px">Nothing is scheduled yet. Run the weekly scheduler on your Mac and the week shows up here.</div>`;
+  }
+
+  // audience + last 7 days
+  const weekAgo = new Date(Date.now() - 7*864e5).toISOString();
+  const recent = ORDER.map(p => ({p, v: p === "tiktok"
+    ? TT.videos.filter(x => x.create_time && new Date(x.create_time*1000).toISOString() >= weekAgo).reduce((n,x) => n + (x.view_count||0), 0)
+    : ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
+  h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{}; const fc = d.ok ? d.account?.followers : (p === "tiktok" && TT.user) ? TT.user.follower_count : null;
+      return `<button type="button" class="t-${p}" aria-expanded="${FGRAPH===p}" aria-label="${P[p]}${fc != null ? `, ${fmtN(fc)} followers` : ""}, follower growth graph" onclick="toggleFGraph('${p}')">${pfLogo(p)}<span class="numrow">${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></span></span>${(d.ok || (p === "tiktok" && TT.user)) ? `<span class="flabel">followers</span>` : ""}</button>`; }).join("")}</div>`;
+  if (FGRAPH) h += followerGraph(FGRAPH);
+  const total7 = recent.reduce((n,x) => n + x.v, 0);
+  h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
+      ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok || (x.p === "tiktok" && TT.user)).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
+
+  const waiting = allComments().filter(needsReply);
+  const cs = (waiting.length ? waiting : allComments().filter(c => !c.mine)).slice(0,3);
+  if (cs.length) h += `<h2>${waiting.length ? `${waiting.length} comments need a reply` : "New comments"}</h2><div class="panel">${cs.map(commentRow).join("")}<div class="btns"><button class="btn quiet" onclick="go('comments')">All comments</button></div></div>`;
+  return h;
+}
+
+function platformChips(cur, fn){
+  return `<div class="chips" style="margin-top:14px">` + ["all", ...ORDER].map(p =>
+    `<button class="chip" aria-pressed="${cur===p}" onclick="${fn}('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
+}
+function setP(p){ PFILTER = p; render(true); }
+function setW(w){ WFILTER = w; render(true); }
+function weekChips(counts){ return `<div class="chips weekchips">${[["posted","Posted"],["scheduled","Scheduled"],["queued","Library"]].map(([k,l]) => `<button class="chip chip-${k}" aria-pressed="${WFILTER===k}" onclick="setW('${k}')">${l} ${counts[k]}</button>`).join("")}</div>`; }
+
+// Live truth: if Stories already shows this video on a platform, Week says posted.
+function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
+// ONE shared status logic for Today and Week (, Dec 10 2026 — the two
+// tabs disagreed: Today mapped everything non-posted to "Scheduled", Week
+// used clock truth). Statuses: posted | scheduled | queued (not scheduled
+// yet) | warning (needs a check) | failed | missing.
+// Clock truth: a platform CONFIRMED scheduled ("scheduled" status) whose
+// time has passed has gone live inside that platform (they publish on
+// their own), even if nothing flipped the stored status yet. But a
+// warning/failed/missing/queued platform whose time passed is a PROBLEM,
+// never "posted" and never "scheduled".
+function effStatus(v, p, nowMs){
+  const s = (v.platforms||{})[p] || {};
+  // Facebook posts via the Meta/Instagram share and has no schedule entry
+  // of its own: mirror Instagram, unless live Facebook data says posted.
+  if (p === "facebook" && !s.status && !livePer(v).facebook) return effStatus(v, "instagram", nowMs);
+  if (s.status === "posted" || s.status === "done") return "posted";
+  if (livePer(v)[p]) return "posted";
+  const raw = String(s.status || "").toLowerCase();
+  if (raw === "failed" || raw === "unverified") return "failed";
+  if (raw === "missing") return "missing";
+  if (raw === "warning" || s.warning) return "warning";
+  if (raw === "scheduled"){
+    const t = Date.parse(s.time || "");
+    if (!isNaN(t) && t <= (nowMs || Date.now())) return "posted";
+    return "scheduled";
+  }
+  return "queued";
+}
+const isProblemStatus = st => st === "failed" || st === "missing" || st === "warning";
+// A slot needs when it failed/went missing/needs a check, or its
+// time passed while still only queued (never actually scheduled).
+function isProblem(s){
+  if (s.status === "failed" || s.status === "missing") return true;
+  if (s.status === "queued" && s.time && Date.parse(s.time) <= Date.now()) return true;
+  return false;
+}
+// Week section + label from the same statuses Today uses. Failed/warning
+// -only videos land in Library (not "Scheduled") with a needs-you label.
+function videoSection(v){
+  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  if (sts.every(s => s === "posted")) return "Posted";
+  if (sts.some(s => s === "scheduled" || s === "posted")) return "Scheduled";
+  return "Queued";
+}
+function videoStateLabel(v){
+  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  if (sts.every(s => s === "posted")) return "Posted everywhere";
+  if (sts.some(isProblemStatus)) return "Needs a check — not fully scheduled";
+  if (sts.every(s => s === "scheduled" || s === "posted")) return "Scheduled on all platforms";
+  if (sts.some(s => s === "scheduled" || s === "posted")) return "Partly scheduled";
+  return "Not scheduled yet";
+}
+// Posted-video links/thumbnails: schedule rows do not always carry URLs or a
+// thumbnail (She Begged Him to Open Up had neither), so fall back to live
+// story data, IDs already in the row, and this small known-links map.
+const KNOWN_VIDEO_LINKS = {
+  "she begged him to open up": {
+    youtube:"https://youtube.com/shorts/xTq72OUz1NY",
+    instagram:"https://www.instagram.com/the account/reel/DgvthjkzK_i/",
+    tiktok:"https://www.tiktok.com/@people.tells/video/7717448094647995649"},
+  "like a brother": {
+    youtube:"https://youtube.com/shorts/to31XhUiTT4",
+    instagram:"https://www.instagram.com/the account/reel/Dgua_Fdzyxc/",
+    tiktok:"https://www.tiktok.com/@people.tells/video/7717409107266899221"}
+};
+function liveStory(v){ if (!DATA) return null; return stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id) || null; }
+function platformUrl(v, p){
+  const s = (v.platforms||{})[p] || {};
+  if (/^https?:\/\//.test(s.url||"")) return s.url;
+  const live = livePer(v)[p];
+  if (live && /^https?:\/\//.test(live.url||"")) return live.url;
+  const known = (KNOWN_VIDEO_LINKS[norm(v.title)]||{})[p];
+  if (known) return known;
+  const id = String(s.post_id || s.video_id || s.youtube_id || "").trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) return "";
+  if (p === "youtube") return "https://youtube.com/shorts/" + id;
+  if (p === "instagram") return "https://www.instagram.com/reel/" + id + "/";
+  if (p === "tiktok" && /^\d+$/.test(id)) return "https://www.tiktok.com/@people.tells/video/" + id;
+  if (p === "facebook") return "https://www.facebook.com/" + id;
+  return "";
+}
+// Pill links: posted pills always link when a URL is known. Scheduled /
+// Library pills link only to a real known URL (stored, live, known-links,
+// YouTube ID, numeric TikTok ID) — never a guessed Instagram URL, since a
+// scheduled post may not have a public link yet.
+function pillUrl(v, p, es){
+  if (es === "posted") return platformUrl(v, p);
+  const s = (v.platforms||{})[p] || {};
+  if (/^https?:\/\//.test(s.url||"")) return s.url;
+  const live = livePer(v)[p];
+  if (live && /^https?:\/\//.test(live.url||"")) return live.url;
+  const known = (KNOWN_VIDEO_LINKS[norm(v.title)]||{})[p];
+  if (known) return known;
+  const id = String(s.youtube_id || s.video_id || s.post_id || "").trim();
+  if (p === "youtube" && /^[A-Za-z0-9_-]{6,}$/.test(id)) return "https://youtube.com/shorts/" + id;
+  if (p === "tiktok" && /^\d+$/.test(id)) return "https://www.tiktok.com/@people.tells/video/" + id;
+  return "";
+}
+const capPreview = cap => { const flat = String(cap||"").replace(/\s+/g," ").trim(); return flat.length > 140 ? flat.slice(0,137).trimEnd() + "…" : flat; };
+function youtubeId(v){
+  const s = (v.platforms||{}).youtube || {};
+  const direct = String(s.youtube_id || s.video_id || s.post_id || "").trim();
+  if (/^[A-Za-z0-9_-]{6,}$/.test(direct)) return direct;
+  const url = platformUrl(v, "youtube");
+  const m = url.match(/(?:shorts\/|watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : "";
+}
+function videoThumb(v){
+  if (v.thumbnail) return v.thumbnail;
+  const st = liveStory(v);
+  if (st && st.thumb) return st.thumb;
+  const id = youtubeId(v);
+  return id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : "";
+}
+
+function viewWeek(){
+  const vids = schedVideos().slice().sort((a,b) => schedEarliest(a).localeCompare(schedEarliest(b)));
+  if (!vids.length){
+    if (SCHED_STATE === "loading") return `<h1>This week</h1><div class="panel" style="margin-top:14px"><div class="empty">Loading the master schedule…</div></div>`;
+    return `<h1>This week</h1><div class="panel" style="margin-top:14px"><div class="empty">Nothing scheduled yet. Tap Schedule and your laptop will schedule the Library week; the actual scheduled videos will show up here.</div></div>`;
+  }
+  const tk = todayKey();
+  let h = `<h1>This week</h1>` + lastSynced() + warnBanner();
+  const secOf = videoSection;
+  const counts = {queued: vids.filter(v => secOf(v)==="Queued").length, scheduled: vids.filter(v => secOf(v)==="Scheduled").length, posted: vids.filter(v => secOf(v)==="Posted").length};
+  h += weekChips(counts);
+  if (WFILTER === "queued") h += `<div class="btns" style="margin:0 0 12px"><button class="btn" onclick="requestSchedule()">Schedule</button></div>`;
+  const ordered = vids.filter(v => secOf(v).toLowerCase() === WFILTER);
+  // Posted stacks newest-first (today's post on top); Scheduled/Library stay soonest-first.
+  if (WFILTER === "posted") ordered.sort((a,b) => (schedEarliest(b)||"0000").localeCompare(schedEarliest(a)||"0000"));
+  if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing here right now.</div></div>`;
+  let lastDay = "";
+  for (const v of ordered){
+    const first = schedEarliest(v), dk = first ? dayKey(first) : "";
+    if (dk !== lastDay){
+      const label = first ? fmtDay(first) : "No date";
+      const sub = first ? new Date(first).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}) : "";
+      h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
+    }
+    const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+    const editFirst = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted").map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
+    const see = WEEK_SEE === v.id;
+    const editing = WEEK_EDIT === v.id && !allPosted;
+    const thumb = videoThumb(v);
+    const mainUrl = pillUrl(v, "youtube", effStatus(v,"youtube")) || ORDER.map(p => pillUrl(v,p,effStatus(v,p))).find(Boolean) || "";
+    const thumbHtml = thumb
+      ? `<div class="wthumb" style="background-image:url('${esc(thumb)}')"></div>`
+      : `<div class="wthumb wthumb-empty" aria-hidden="true"><span>${esc((v.title||"?").trim().charAt(0).toUpperCase() || "?")}</span></div>`;
+    const cap = v.caption || "";
+    const preview = capPreview(cap);
+    const hasMore = !allPosted || !!v.first_comment || cap.replace(/\s+/g," ").trim().length > 140 || /\n/.test(cap.trim());
+    // Card tap does NOT open the editor (rarely changes the schedule):
+    // pills link out / edit their own time, See more expands the caption,
+    // Edit is inside that, and the date label at the top-right edits the date.
+    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
+      <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
+      <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
+      <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${videoStateLabel(v)}</div>
+      <div class="pills">${ORDER.map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
+        const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
+        const statusText = warn || es === "warning" ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : es === "missing" ? "not found" : "not scheduled";
+        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
+        const cls = `pill${warn || es === "warning" ? " warn" : es === "posted" ? " posted" : es === "failed" || es === "missing" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
+        const stat = warn ? `<span class="pstat st-warn" aria-hidden="true">!</span>`
+          : es === "posted" ? `<span class="pstat st-posted" aria-hidden="true">✓</span>`
+          : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`
+          : es === "failed" || es === "missing" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
+          : `<span class="pstat st-library" aria-hidden="true">–</span>`;
+        const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
+        const url = pillUrl(v,p,es);
+        // Posted: open the post. Scheduled/library/failed/warning: tap
+        // the time itself to change that platform's time only
+        // (Facebook -> Instagram/Meta time).
+        if (es === "posted") return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`;
+        const editLabel = `${label}, change time${p === "facebook" ? " (edits the Instagram/Meta time)" : ""}`;
+        return `<button type="button" class="${cls} pill-edit" data-time-edit="${p}" onclick="openCalSheet('${v.id}','${p}')" aria-label="${esc(editLabel)}" title="${esc(editLabel)}">${inner}</button>`; }).join("")}</div>
+      <div class="capwrap">${editing
+        ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="editDraft('${v.id}','caption',this);autoGrow(this)">${esc((WEEK_DRAFTS[v.id]||{}).caption ?? cap)}</textarea>
+        <div class="fclabel">First comment</div>
+        <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="editDraft('${v.id}','first_comment',this);autoGrow(this)">${esc((WEEK_DRAFTS[v.id]||{}).first_comment ?? (v.first_comment || ""))}</textarea>
+        <div class="capbtns"><button type="button" class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
+        <div class="savestat" id="savestat-${v.id}"></div>
+        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Tap a scheduled time to change that platform's time, or the date at the top-right to change the date.</div>`
+        : see
+        ? `<div class="captext full">${cap ? notifHtml(cap) : "No caption yet."}</div>
+        ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
+        <div class="capmeta">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
+        ${allPosted ? "" : `<div class="capbtns"><button type="button" class="btn quiet small" onclick="startEdit('${v.id}')">Edit</button></div>`}`
+        : preview ? `<div class="captext">${esc(preview)}</div>` : ""}
+      ${hasMore && !editing ? `<button type="button" class="seemore" aria-expanded="${see}" onclick="toggleSee('${v.id}')">${see ? "See less" : "See more"}</button>` : ""}</div></div></article>`;
+  }
+  return h;
+}
+
+const firstLine = t => String(t||"").split(/\n/)[0].trim() || String(t||"");
+// One common title per video everywhere: match any platform's caption to its merged story
+// and show that story's title (YouTube's first line when available).
+function commonTitle(t){
+  const key = norm(firstLine(t)).slice(0,40), hay = norm(t);
+  if (!key) return firstLine(t);
+  const s = stories().find(x => x.key === key || hay.includes(x.key) || x.hay.includes(key));
+  return s ? firstLine(s.title) : firstLine(t);
+}
+function viewStories(){
+  if (PFILTER !== "all") return viewPlatformPosts(PFILTER);
+  const list = stories();
+  let h = `<h1>Stories</h1><div class="sub">Each story's views on every platform, added up.</div>` + platformChips(PFILTER, "setP") + `<div class="panel">`;
+  if (!list.length) return h + `<div class="empty">No posts found yet.</div></div>`;
+  h += list.slice(0,40).map(s => `<div class="story">
+      <div class="thumb" ${s.thumb ? `style="background-image:url('${esc(s.thumb)}')"` : ""}></div>
+      <div><div class="title">${esc(firstLine(s.title))}${idChip(s.title)}</div>
+        <div class="small">${s.at ? fmtDay(s.at) : ""}</div>
+        <div class="total"><span class="num">${fmtN(s.views)}</span><span class="small">views, ${fmtN(s.likes)} likes, ${fmtN(s.comments)} comments</span></div>
+        ${shareBar(ORDER.map(p => ({p, v:(s.per[p]||{}).views||0})))}
+        <div class="per">${ORDER.filter(p => s.per[p]).map(p => `<a href="${esc(s.per[p].url||"#")}" target="_blank" rel="noopener">${pf(p)}</a><span class="v">${fmtN(s.per[p].views)} views, ${fmtN(s.per[p].likes)} likes</span>`).join("")}</div>
+      </div></div>`).join("");
+  return h + `</div>`;
+}
+
+function viewPlatformPosts(p){
+  const d = brand().platforms[p] || {};
+  const posts = (d.posts||[]).slice().sort((a,b)=>(b.published_at||"").localeCompare(a.published_at||""));
+  const tv = posts.reduce((n,x)=>n+(x.views||0),0), tl = posts.reduce((n,x)=>n+(x.likes||0),0), tc = posts.reduce((n,x)=>n+(x.comments||0),0);
+  let h = `<h1>${P[p]}</h1><div class="sub">${d.ok ? `${esc(d.account?.name||"")}, ${fmtN(d.account?.followers)} followers` : esc(p==="tiktok" ? (TT.user ? `${esc(TT.user.display_name||"TikTok")}, ${fmtN(TT.user.follower_count)} followers` : "Connect TikTok to see followers and video stats here.") : (d.error||"Not connected"))}</div>` + platformChips(PFILTER, "setP");
+  if (p === "tiktok" && !d.ok) return h + tiktokPanel();
+  if (!d.ok) return h;
+  h += `<div class="panel"><span class="num" style="font-size:30px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${posts.length} posts, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel" style="margin-top:12px">` + (posts.length ? posts.slice(0,40).map(x => `<div class="story">
+      <div class="thumb" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ""}></div>
+      <div><a class="title" href="${esc(x.url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(commonTitle(x.title))}</a>${idChip(x.title)}
+        <div class="small">${x.published_at ? fmtDay(x.published_at)+", "+fmtTime(x.published_at) : ""}</div>
+        <div class="total"><span class="num">${fmtN(x.views)}</span><span class="small">views</span></div>
+        <div class="small">${fmtN(x.likes)} likes, ${fmtN(x.comments)} comments${x.shares!=null?`, ${fmtN(x.shares)} shares`:""}</div>
+      </div></div>`).join("") : `<div class="empty">No posts yet.</div>`) + `</div>`;
+  return h;
+}
+
+const cKey = c => `${c.platform}|${c.author}|${(c.text||"").slice(0,80)}`;
+const cKeys = c => [cKey(c), c.id, `${c.platform}|${c.author}|${c.at}`].filter(Boolean);
+const ignored = () => { try { return JSON.parse(store.get("phq_ignored") || "[]") } catch(e){ return [] } };
+const isIgnored = c => cKeys(c).some(k => ignored().includes(k));
+function toggleIgnore(k){
+  let list = ignored();
+  const on = list.includes(k);
+  list = on ? list.filter(x => x !== k) : [...list, k];
+  store.set("phq_ignored", JSON.stringify(list.slice(-1000)));
+  saveVault(true);
+  render(true); toast(on ? "Back in Needs reply." : "Ignored for good. It won't show in Needs reply again.");
+}
+// Needs reply = nobody from the channel has answered in the thread yet, and you haven't chosen to ignore it.
+const needsReply = c => !c.mine && !c.replied && !(c.thread||[]).some(r => r.mine) && !isIgnored(c);
+function allComments(){
+  const b = brand();
+  return ORDER.flatMap(p => ((b.platforms[p]||{}).comments||[]).map(c => ({...c, platform:p}))).sort((a,b)=>(b.at||"").localeCompare(a.at||""));
+}
+function postThumb(c){
+  const post = (((brand().platforms[c.platform]||{}).posts)||[]).find(x => x.id === c.post_id);
+  return post && post.thumb ? post.thumb : "";
+}
+function bubble(author, text, at, mine, extra){
+  const name = mine ? brand().name : author;
+  const initial = (name||"?").replace(/^@/,"").charAt(0).toUpperCase();
+  const hue = [...(name||"")].reduce((h,ch) => (h*31 + ch.charCodeAt(0)) % 360, 7);
+  return `<div class="msg${mine?" me":""}"><span class="av" style="background:hsl(${hue} 55% 88%);color:hsl(${hue} 45% 28%)">${esc(initial)}</span><div class="mbody">
+    <p><b>${esc(name)}</b> ${esc(text)}</p>
+    <div class="meta2">${at ? ago(at) : ""}${extra||""}</div></div></div>`;
+}
+function commentRow(c){
+  const th = postThumb(c);
+  const k = esc(cKey(c)).replace(/'/g,"&#39;");
+  const answered = c.replied || (c.thread||[]).some(r => r.mine);
+  const status = needsReply(c) ? `<span class="needs">Needs reply</span><button class="linkbtn" onclick="toggleIgnore('${k}')">Ignore</button>`
+    : answered ? `<span>Replied</span>`
+    : isIgnored(c) ? `<span>Ignored</span><button class="linkbtn" onclick="toggleIgnore('${k}')">Undo</button>` : "";
+  return `<div class="cm">
+    <a class="vid" href="${esc(c.url||"#")}" target="_blank" rel="noopener">
+      <span class="cthumb" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></span>
+      <span class="vtitle"><span>${esc(c.post_title||"A post")}${idChip(c.post_title||"")}</span>${pf(c.platform)}</span>
+    </a>
+    ${bubble(c.author, c.text, c.at, false, `${c.likes ? `<span>${c.likes} likes</span>` : ""}${status}`)}
+    ${(c.thread||[]).length ? `<div class="thread">${c.thread.map(r => bubble(r.author, r.text, r.at, r.mine)).join("")}</div>` : ""}
+  </div>`;
+}
+function viewComments(){
+  const every = allComments().filter(c => !c.mine);
+  const open = every.filter(needsReply).length;
+  const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
+  let h = `<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Comments</h1><button aria-pressed="${CFILTER==="reply"}" onclick="setC(CFILTER==='reply'?'all':'reply')" title="Needs reply" aria-label="Needs reply" style="position:relative;flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1px solid ${CFILTER==="reply"?"var(--ink)":"var(--line)"};background:${CFILTER==="reply"?"var(--ink)":"var(--surface)"};color:${CFILTER==="reply"?"var(--bg)":"var(--ink)"}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>${open?`<span style="position:absolute;top:-4px;right:-4px;background:var(--signal);color:#fff;border-radius:999px;min-width:19px;height:19px;display:grid;place-items:center;padding:0 5px;font-size:11px;font-weight:700;border:2px solid var(--bg)">${open}</span>`:""}</button></div><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
+    <div class="chips" style="margin-top:14px">` +
+    ["all", ...ORDER].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
+  if (CFILTER === "tiktok"){
+    h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px">
+      <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener" style="margin-bottom:8px">
+        <span class="cthumb" ${v.cover_image_url ? `style="background-image:url('${esc(v.cover_image_url)}')"` : ""}></span>
+        <span class="vtitle"><span>${esc(commonTitle(v.title)||"TikTok video")}${idChip(v.title)}</span>${pf("tiktok")}</span>
+      </a>
+      <div><b>${fmtN(v.comment_count)}</b> ${v.comment_count===1?"comment":"comments"} · ${fmtN(v.view_count)} views · ${fmtN(v.like_count)} likes</div>
+    </div>`).join("")
+      : `<div class="panel"><div class="empty">${TT.user ? "No TikTok videos loaded yet." : "Connect TikTok in Settings to see comment counts."}</div></div>`;
+    return h;
+  }
+  h += cs.length ? cs.map(commentRow).join("") : `<div class="panel"><div class="empty">${CFILTER==="reply" ? "Nothing waiting. You've answered everyone." : "No comments yet."}</div></div>`;
+  return h;
+}
+
+function viewSettings(){
+  const repo = repoInfo(), tok = store.get("phq_token") || "", b = brand();
+  // Keys are never shown raw in Settings (, Dec 10 2026): masked
+  // dots + last 4 only, so a screenshot/screen-share can't leak them.
+  const maskKey = v => v ? "••••••••" + esc(String(v).slice(-4)) : "";
+  const tokInfo = tok ? `Saved key: ${maskKey(tok)}${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
+  return `<h1>Settings</h1>
+  <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
+    const rawErr = (d.error||"Not connected").replace(/\s*\(.*\)$/,"");
+    // Raw Meta errors are long; show a short friendly status here and
+    // keep the full text in the title attribute only.
+    const errText = p==="facebook" && /cannot access the app/i.test(rawErr) ? "Not connected — Meta app access blocked" : rawErr;
+    const status = d.ok ? (d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? (TT.user.display_name||"Connected") : errText;
+    return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row acctrow" style="margin:0;justify-content:space-between">${pf(p)}<span class="small acctstatus"${!d.ok && errText!==rawErr ? ` title="${esc(rawErr)}"` : ""}>${esc(status)}</span></div></div>`; }).join("")}</div>
+  ${tok && !SHOW_KEYS ? `` : `<h2>Refresh button</h2><div class="panel">
+    <div class="small">Paste your GitHub key once. It locks behind your Post HQ password, so you never paste it again on any device.</div>
+    <div class="small">${tokInfo}</div>
+    <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${tok ? "Saved — paste to replace" : "github_pat_…"}"></div>
+    <div class="btns"><button class="btn" onclick="saveTok()">Save key</button></div>
+  </div>`}
+  ${TT.user && !SHOW_KEYS ? `` : `<h2>TikTok connection</h2><div class="panel">
+    <div class="small">Paste the TikTok client key and client secret once, then tap Connect. They lock behind your Post HQ password, so you never paste them again on any device.</div>
+    ${store.get("phq_tt_key") ? `<div class="small">Saved client key: ${maskKey(store.get("phq_tt_key"))}</div>` : ""}
+    ${store.get("phq_tt_secret") ? `<div class="small">Saved client secret: ${maskKey(store.get("phq_tt_secret"))}</div>` : ""}
+    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
+    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
+    <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
+  </div>`}
+  <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render(true)">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
+  <h2>On this phone</h2><div class="panel">
+    <div class="small">To open Post HQ like an app: in Safari tap Share, then Add to Home Screen.</div>
+    <div class="btns"><button class="btn quiet" onclick="store.del('phq_pw');location.reload()">Lock Post HQ</button></div>
+  </div>
+  ${(DATA.warnings||[]).length ? `<h2>From the last update</h2><div class="panel">${DATA.warnings.map(w=>`<p class="small" style="margin:4px 0">${esc(w)}</p>`).join("")}</div>` : ""}`;
+}
+function saveTok(){
+  const t = $("#tokIn").value.replace(/\s+/g, "") || store.get("phq_token");
+  const ok = t ? store.set("phq_token", t) : true;
+  render(true); saveVault(true); toast(ok ? "Key saved on this device and locked in your vault." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
+}
+
+
+// ---------- TikTok Login Kit (read-only) ----------
+const TT_REDIRECT = "https://mdnurdeen.github.io/post-hq/";
+let TT = {user:null, videos:[], busy:false, error:""};
+function autoSaveKey(el, name){
+  const v = el.value.replace(/\s+/g,"");
+  if (v) store.set(name, v);
+}
+function saveTikTokKeys(){
+  const k = $("#ttKeyIn").value.replace(/\s+/g,"") || store.get("phq_tt_key");
+  const sec = $("#ttSecretIn").value.replace(/\s+/g,"") || store.get("phq_tt_secret");
+  const okK = k ? store.set("phq_tt_key", k) : false;
+  const okS = sec ? store.set("phq_tt_secret", sec) : false;
+  render(true); saveVault(true);
+  toast(okK && okS ? "TikTok keys saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !(okK && okS));
+}
+async function connectTikTok(){
+  const ki = $("#ttKeyIn"), si = $("#ttSecretIn");
+  if (ki && ki.value.replace(/\s+/g,"")) store.set("phq_tt_key", ki.value.replace(/\s+/g,""));
+  if (si && si.value.replace(/\s+/g,"")) store.set("phq_tt_secret", si.value.replace(/\s+/g,""));
+  await saveVault(true);
+  const key = store.get("phq_tt_key");
+  if (!key){ go("settings"); toast("Paste your TikTok client key in Settings first.", true); return; }
+  const state = Math.random().toString(36).slice(2);
+  store.set("phq_tt_state", state);
+  const u = "https://www.tiktok.com/v2/auth/authorize/?client_key=" + encodeURIComponent(key)
+    + "&scope=" + encodeURIComponent("user.info.basic,user.info.stats,video.list")
+    + "&response_type=code&redirect_uri=" + encodeURIComponent(TT_REDIRECT)
+    + "&state=" + encodeURIComponent(state);
+  location.href = u;
+}
+async function ttFetch(path, opt={}){
+  const tok = store.get("phq_tt_token");
+  const r = await fetch("https://open.tiktokapis.com" + path, {...opt, headers:{Authorization:"Bearer " + tok, "Content-Type":"application/json", ...(opt.headers||{})}});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || (j.error && j.error.code && j.error.code !== "ok")) throw new Error((j.error && j.error.message) || ("TikTok said " + r.status));
+  return j.data || {};
+}
+async function refreshTikTokToken(){
+  const key = store.get("phq_tt_key"), sec = store.get("phq_tt_secret"), ref = store.get("phq_tt_refresh");
+  if (!key || !sec || !ref) return false;
+  try {
+    const body = new URLSearchParams({client_key:key, client_secret:sec, grant_type:"refresh_token", refresh_token:ref});
+    const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) return false;
+    store.set("phq_tt_token", j.access_token);
+    if (j.refresh_token) store.set("phq_tt_refresh", j.refresh_token);
+    saveVault(true);
+    return true;
+  } catch(e){ return false; }
+}
+async function loadTikTok(retried){
+  if (!store.get("phq_tt_token") || TT.busy) return;
+  TT.busy = true;
+  try {
+    TT.user = (await ttFetch("/v2/user/info/?fields=open_id,display_name,avatar_url,follower_count,likes_count,video_count")).user || null;
+    TT.videos = [];
+    let cursor = 0;
+    for (let page = 0; page < 5; page++){
+      const v = await ttFetch("/v2/video/list/?fields=id,title,cover_image_url,share_url,create_time,view_count,like_count,comment_count,share_count", {method:"POST", body: JSON.stringify({max_count:20, cursor})});
+      TT.videos.push(...(v.videos || []));
+      if (!v.has_more || !v.cursor) break;
+      cursor = v.cursor;
+    }
+    TT.error = "";
+  } catch(e){
+    TT.busy = false;
+    // Access tokens expire in a day; refresh once instead of dropping TikTok.
+    if (!retried && await refreshTikTokToken()) return loadTikTok(true);
+    TT.error = e.message;
+    if (DATA && !isEditing()) render(); else if (DATA) PENDING_RENDER = true;
+    return;
+  }
+  TT.busy = false;
+  recordFollowers();
+  if (DATA && !isEditing()) render(); else if (DATA) PENDING_RENDER = true;
+}
+async function handleTikTokReturn(){
+  const q = new URLSearchParams(location.search);
+  const code = q.get("code"), err = q.get("error");
+  if (!code && !err) { loadTikTok(); return; }
+  history.replaceState({}, "", location.pathname);
+  TAB = "posts"; PFILTER = "tiktok";
+  if (err){ TT.error = "TikTok sign-in was cancelled or denied."; return; }
+  const key = store.get("phq_tt_key"), sec = store.get("phq_tt_secret");
+  if (!key || !sec){ TT.error = "Add the TikTok client key and secret in Settings, then connect again."; return; }
+  TT.busy = true;
+  try {
+    const body = new URLSearchParams({client_key:key, client_secret:sec, code, grant_type:"authorization_code", redirect_uri:TT_REDIRECT});
+    const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error_description || j.message || ("TikTok said " + r.status));
+    store.set("phq_tt_token", j.access_token);
+    if (j.refresh_token) store.set("phq_tt_refresh", j.refresh_token);
+    saveVault(true);
+    TT.busy = false;
+    await loadTikTok();
+    toast("TikTok connected.");
+  } catch(e){ TT.busy = false; TT.error = "Could not finish TikTok sign-in: " + e.message; if (DATA) render(); }
+}
+function tiktokPanel(){
+  if (TT.busy) return `<div class="panel"><div class="empty">Connecting to TikTok…</div></div>`;
+  if (!TT.user){
+    return `<div class="panel">
+      <div class="small">Post HQ reads your TikTok follower count and video views, likes, and comment counts. It never posts or changes anything.</div>
+      ${TT.error ? `<p class="small" style="margin-top:8px">${esc(TT.error)}</p>` : ""}
+      <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
+    </div>`;
+  }
+  const tv = TT.videos.reduce((n,x)=>n+(x.view_count||0),0), tl = TT.videos.reduce((n,x)=>n+(x.like_count||0),0), tc = TT.videos.reduce((n,x)=>n+(x.comment_count||0),0);
+  let h = `<div class="panel"><span class="num" style="font-size:24px;display:block">${fmtN(tv)}</span><span class="small">views on the last ${TT.videos.length} videos, ${fmtN(tl)} likes, ${fmtN(tc)} comments</span></div>`;
+  h += `<div class="panel" style="margin-top:12px">` + (TT.videos.length ? TT.videos.map(x => `<div class="story">
+      <div class="thumb" ${x.cover_image_url ? `style="background-image:url('${esc(x.cover_image_url)}')"` : ""}></div>
+      <div><a class="title" href="${esc(x.share_url||"#")}" target="_blank" rel="noopener" style="text-decoration:none">${esc(commonTitle(x.title)||"TikTok video")}</a>${idChip(x.title)}
+        <div class="total"><span class="num">${fmtN(x.view_count)}</span><span class="small">views</span></div>
+        <div class="small">${fmtN(x.like_count)} likes, ${fmtN(x.comment_count)} comments${x.share_count!=null?`, ${fmtN(x.share_count)} shares`:""}</div>
+      </div></div>`).join("") : `<div class="empty">No videos yet.</div>`) + `</div>`;
+  h += `<div class="btns"><button class="btn quiet" onclick="loadTikTok()">Refresh TikTok stats</button></div>`;
+  return h;
+}
+
+function render(force){
+  updateBell();
+  if (!DATA) return;
+  // Async updates (schedule/vault/refresh loads) must never wipe an
+  // unsaved caption or a half-typed Settings key: defer until editing
+  // ends (focusout handler below replays it). Explicit taps pass force.
+  if (!force && isEditing()){ PENDING_RENDER = true; return; }
+  PENDING_RENDER = false;
+  // Preserve half-typed Settings keys + focus across the rebuild.
+  const keep = {};
+  for (const id of ["tokIn","ttKeyIn","ttSecretIn"]){ const el = document.getElementById(id); if (el && el.value) keep[id] = el.value; }
+  const activeId = document.activeElement && document.activeElement.id;
+  const sel = $("#brand");
+  if (DATA.brands.length > 1){
+    sel.classList.remove("hidden"); $("#brandName").classList.add("hidden");
+    sel.innerHTML = DATA.brands.map((b,i) => `<option value="${i}" ${i===BRAND?"selected":""}>${esc(b.name)}</option>`).join("");
+  } else $("#brandName").textContent = DATA.brands[0].name;
+  $("#updated").textContent = `Updated ${ago(DATA.generated_at)}` + (LAST_CHECK ? ` · checked ${ago(LAST_CHECK)}` : "");
+  const v = {today:viewToday, week:viewWeek, posts:viewStories, comments:viewComments, settings:viewSettings}[TAB]();
+  $("#view").innerHTML = (DATA.demo ? `<div class="sample">You're looking at sample data. Real numbers appear after setup.</div>` : "") + v;
+  for (const [id, val] of Object.entries(keep)){ const el = document.getElementById(id); if (el && !el.value) el.value = val; }
+  if (activeId && keep[activeId]){ const el = document.getElementById(activeId); if (el) el.focus({preventScroll:true}); }
+  document.querySelectorAll("nav button").forEach(b => b.dataset.tab === TAB ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+}
+function go(t){ TAB = t; render(true); window.scrollTo(0,0); }
+function setC(p){ CFILTER = p; render(true); }
+
+// ---------- auto-refresh: DISABLED (Dec 10 2026) ----------
+// reported the app slowed and Week/Settings clicks stopped responding
+// after auto-refresh went live, and agreed to pause it. Cause: quiet runs
+// suppressed render() for the ~1 minute each run took, so nav taps changed
+// TAB but the view never re-rendered -- clicks looked dead half the time.
+// No interval and no on-open/foreground triggers remain; the manual Refresh
+// button is the only refresh. render() is never suppressed.
+let LAST_CHECK = null;
+function isEditing(){
+  const a = document.activeElement;
+  return WEEK_EDIT !== null || !!document.getElementById("calSheet") || !!document.querySelector("#playerWrap .capedit") || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
+}
+document.addEventListener("focusout", () => setTimeout(() => {
+  if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(true); scrollTo(0, y); }
+}, 300));
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
+let lastY = 0;
+addEventListener("scroll", () => { const y = scrollY, nav = document.querySelector("nav"); if (!nav) return; if (y > 140 && y > lastY + 6) nav.classList.add("hide"); else if (y < lastY - 6 || y < 60) nav.classList.remove("hide"); lastY = y; }, {passive:true});
+$("#brand").onchange = e => { BRAND = +e.target.value; render(true); };
+$("#refreshBtn").onclick = refresh;
+$("#bellBtn").onclick = openNotifs;
+$("#unlockBtn").onclick = () => tryUnlock($("#pw").value, $("#remember").checked);
+$("#pw").onkeydown = e => { if (e.key === "Enter") $("#unlockBtn").click(); };
+const saved = store.get("phq_pw");
+handleTikTokReturn();
+if (saved) tryUnlock(saved, true);
+</script>
+</body>
+</html>

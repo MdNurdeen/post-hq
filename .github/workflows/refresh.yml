@@ -1,0 +1,54 @@
+name: refresh
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour
+  workflow_dispatch: {}     # the Refresh button in the app
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests cryptography
+      - name: Fetch numbers
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          BRAND_NAME: ${{ secrets.BRAND_NAME }}
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USERNAME: ${{ secrets.IG_USERNAME }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          IG_TOKEN_PEOPLE_TELLS: ${{ secrets.IG_TOKEN_PEOPLE_TELLS }}
+          FB_PAGE_TOKEN_PEOPLE_TELLS: ${{ secrets.FB_PAGE_TOKEN_PEOPLE_TELLS }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_PEOPLE_TELLS: ${{ secrets.TIKTOK_REFRESH_PEOPLE_TELLS }}
+        run: python fetch/fetch_stats.py
+      - name: Save
+        run: |
+          git config user.name "post-hq-bot"
+          git config user.email "post-hq-bot@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet && exit 0
+          git commit -m "update numbers"
+          # Someone else (an app update, or the Mac sending the week) may have pushed meanwhile:
+          # take their changes and try again.
+          for i in 1 2 3 4 5; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

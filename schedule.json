@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "timezone": "America/Halifax",
+  "updated_at": "2026-12-10T18:12:33.024Z",
+  "encrypted": true,
+  "note": "Master schedule is encrypted in schedule.enc. Open Post HQ with the password to see it."
+}
