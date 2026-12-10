@@ -141,6 +141,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .wcard.done{opacity:.62}
 .pill.posted{background:#E3F3E8;color:#1E6B3A}
 .pill.failed{background:#FBE3E1;color:#A3271F}
+.pill.warn{background:#FDF0D5;color:#8A5A00}
+.warnbanner{background:#FDF0D5;border:1px solid #E8C87A;color:#6B4700;border-radius:16px;padding:12px 14px;margin:12px 0}
+.warnbanner b{display:block;margin-bottom:4px}
+.warnbanner p{margin:3px 0;font-size:13px}
+@media (prefers-color-scheme: dark){.warnbanner{background:#3A2E12;border-color:#8A6D2F;color:#F3D98B}.pill.warn{background:#3A2E12;color:#F3D98B}}
 .platrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .platrow .pf{flex:0 0 auto}
 .platrow input{flex:1 1 180px;min-width:0;max-width:100%}
@@ -287,6 +292,24 @@ async function loadSchedule(){
   if (DATA) render();
 }
 const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos : [];
+// Verify-after-schedule warnings (Dec 9 2026): script re-checks each
+// platform's own scheduled list; draft/missing lands here as a warning.
+function schedWarnings(){
+  const out = [];
+  for (const v of schedVideos()) for (const p of ORDER){
+    const s = (v.platforms||{})[p] || {};
+    if (s.warning) out.push({id:v.id, title:v.title, platform:p, warning:s.warning});
+    else if (s.status === "warning") out.push({id:v.id, title:v.title, platform:p, warning:P[p] + ": needs a check"});
+  }
+  return out;
+}
+function warnBanner(){
+  const w = schedWarnings();
+  if (!w.length) return "";
+  return `<div class="warnbanner" role="alert"><b>⚠️ ${w.length} video${w.length===1?"":"s"} need${w.length===1?"s":""} attention</b>` +
+    w.map(x => `<p>${esc(x.title)} — ${esc(x.warning)}</p>`).join("") + `</div>`;
+}
+const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
 const schedEarliest = v => ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
 function schedIdFor(text){
   const key = norm(firstLine(text)).slice(0,40), hay = norm(text);
@@ -355,10 +378,14 @@ async function requestSchedule(){
   toast("Sending schedule request…");
   try {
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    let sha; const cur = await gh("/contents/schedule-request.json");
-    if (cur.ok) sha = (await cur.json()).sha;
     const body = {requested_at:new Date().toISOString(), week:(SCHED&&SCHED.week_start)||null, source:"post-hq-app"};
-    const r = await gh("/contents/schedule-request.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule request", content:b64utf8(JSON.stringify(body,null,2)+"\n"), ...(sha?{sha}:{})})});
+    let r;
+    for (let attempt=0; attempt<3; attempt++){
+      let sha; const cur = await gh("/contents/schedule-request.json");
+      if (cur.ok) sha = (await cur.json()).sha;
+      r = await gh("/contents/schedule-request.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule request", content:b64utf8(JSON.stringify(body,null,2)+"\n"), ...(sha?{sha}:{})})});
+      if (r.status !== 409) break; // file changed under us: re-read sha and retry
+    }
     if (!r.ok) throw new Error("GitHub said " + r.status);
     toast("Schedule request sent. Keep your laptop on — the watcher picks it up within a minute and schedules only what changed.");
   } catch(e){ toast("Request NOT sent: " + e.message, true); }
@@ -392,10 +419,14 @@ async function saveVault(quiet){
   try {
     const text = await lockBox(keys, PASSWORD);
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    let sha;
-    const cur = await gh("/contents/vault.enc");
-    if (cur.ok) sha = (await cur.json()).sha;
-    const r = await gh("/contents/vault.enc", {method:"PUT", body: JSON.stringify({message:"Update encrypted key vault", content:btoa(text), ...(sha?{sha}:{})})});
+    let r;
+    for (let attempt=0; attempt<3; attempt++){
+      let sha;
+      const cur = await gh("/contents/vault.enc");
+      if (cur.ok) sha = (await cur.json()).sha;
+      r = await gh("/contents/vault.enc", {method:"PUT", body: JSON.stringify({message:"Update encrypted key vault", content:btoa(text), ...(sha?{sha}:{})})});
+      if (r.status !== 409) break; // vault changed under us: re-read sha and retry
+    }
     if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write permission for the post-hq repo." : "GitHub said " + r.status);
     if (!quiet) toast("Keys locked in your vault. Any device: open Post HQ, enter your password, keys come back.");
     return true;
@@ -567,7 +598,7 @@ function viewToday(){
   const today = all.filter(s => dayKey(s.time) === tk);
   const problems = all.filter(isProblem);
   const nextOne = all.find(s => Date.parse(s.time) > Date.parse(now));
-  let h = "";
+  let h = warnBanner();
 
   if (problems.length){
     h += `<div class="attention"><b>${problems.length === 1 ? "1 post needs you" : problems.length + " posts need you"}</b>` +
@@ -661,7 +692,7 @@ function viewWeek(){
   }
   const tk = todayKey();
   const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
-  let h = `<h1>This week</h1>`;
+  let h = `<h1>This week</h1>` + lastSynced() + warnBanner();
   const secOf = v => ORDER.every(p => effStatus(v,p) === "posted") ? "Posted"
     : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled" : "Queued";
   const counts = {queued: vids.filter(v => secOf(v)==="Queued").length, scheduled: vids.filter(v => secOf(v)==="Scheduled").length, posted: vids.filter(v => secOf(v)==="Posted").length};
@@ -685,7 +716,8 @@ function viewWeek(){
       <div><div class="title">${esc(v.title)}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
-        const es = effStatus(v,p); return `<span class="pill${es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${es === "posted" ? "posted ✓" : es === "scheduled" ? "scheduled" : es === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
+        const es = effStatus(v,p); const warn = s.warning || es === "warning";
+        return `<span class="pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted ✓" : es === "scheduled" ? (s.verified ? "scheduled ✓ verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
       <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></button>`;
     if (open) h += `<div class="wdetail">
       <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>

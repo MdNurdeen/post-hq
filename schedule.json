@@ -1,8 +1,16 @@
 {
   "version": 1,
   "timezone": "America/Halifax",
-  "updated_at": "2026-12-09T23:14:15.795963-04:00",
+  "updated_at": "2026-12-09T23:25:36.808955-04:00",
   "note": "Synced by laptop scheduler from library sheet.",
+  "warnings": [
+    {
+      "id": "PT-2026-001",
+      "title": "New Wardrobe",
+      "platform": "tiktok",
+      "warning": "DEMO WARNING - TikTok: found in drafts, not scheduled. Demo only, nothing is actually wrong. This is how a real warning will look."
+    }
+  ],
   "videos": [
     {
       "id": "PT-2026-000",
@@ -47,18 +55,30 @@
         "instagram": {
           "time": "2026-12-10T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-10T07:15:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-10T07:00:00-04:00",
-          "status": "scheduled",
+          "status": "warning",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": "DEMO WARNING - TikTok: found in drafts, not scheduled. Demo only, nothing is actually wrong. This is how a real warning will look.",
           "post_id": null,
           "url": null
         }
@@ -78,18 +98,30 @@
         "instagram": {
           "time": "2026-12-10T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-10T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-10T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -109,18 +141,30 @@
         "instagram": {
           "time": "2026-12-11T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-11T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-11T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -140,18 +184,30 @@
         "instagram": {
           "time": "2026-12-11T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-11T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-11T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -171,18 +227,30 @@
         "instagram": {
           "time": "2026-12-12T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-12T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-12T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -202,18 +270,30 @@
         "instagram": {
           "time": "2026-12-12T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-12T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-12T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -233,18 +313,30 @@
         "instagram": {
           "time": "2026-12-13T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-13T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-13T07:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
@@ -264,18 +356,30 @@
         "instagram": {
           "time": "2026-12-09T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": "unverifiable on web",
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "youtube": {
           "time": "2026-12-09T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         },
         "tiktok": {
           "time": "2026-12-09T19:00:00-04:00",
           "status": "scheduled",
+          "verified": false,
+          "verified_at": null,
+          "verify_note": null,
+          "warning": null,
           "post_id": null,
           "url": null
         }
