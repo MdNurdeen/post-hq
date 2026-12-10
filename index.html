@@ -189,6 +189,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .wk{padding:10px 0;border-top:1px solid var(--line)}
 .wk .title{font-weight:600}
 .wk .row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+/* Settings > Accounts: long platform error text must wrap inside the
+   card, never spill past its right edge (Noor, Dec 10 2026). */
+.acctrow{max-width:100%;min-width:0}
+.acctrow .pf{flex:none}
+.acctstatus{flex:1 1 auto;min-width:0;max-width:100%;text-align:right;overflow-wrap:anywhere;word-break:break-word}
 
 
 /* week cards */
@@ -1986,7 +1991,12 @@ function viewSettings(){
   const tokInfo = tok ? `Saved key: ${maskKey(tok)}${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
   return `<h1>Settings</h1>
   <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
-    return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? esc(TT.user.display_name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
+    const rawErr = (d.error||"Not connected").replace(/\s*\(.*\)$/,"");
+    // Raw Meta errors are long; show a short friendly status here and
+    // keep the full text in the title attribute only.
+    const errText = p==="facebook" && /cannot access the app/i.test(rawErr) ? "Not connected — Meta app access blocked" : rawErr;
+    const status = d.ok ? (d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? (TT.user.display_name||"Connected") : errText;
+    return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row acctrow" style="margin:0;justify-content:space-between">${pf(p)}<span class="small acctstatus"${!d.ok && errText!==rawErr ? ` title="${esc(rawErr)}"` : ""}>${esc(status)}</span></div></div>`; }).join("")}</div>
   ${tok && !SHOW_KEYS ? `` : `<h2>Refresh button</h2><div class="panel">
     <div class="small">Paste your GitHub key once. It locks behind your Post HQ password, so you never paste it again on any device.</div>
     <div class="small">${tokInfo}</div>
