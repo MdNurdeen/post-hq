@@ -259,6 +259,29 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard.cap-anim{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.capedit{transition:none}}
 
+/* Video popup player (Noor, Dec 10): tap thumbnail/play -> video pops up
+   in the middle of the screen and plays, caption underneath so he can
+   match the two and edit the caption right there. */
+.wthumb-btn{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wthumb-btn:active{transform:scale(.97)}
+.wthumb-btn .wthumb{width:100%}
+.vwrap{position:fixed;inset:0;z-index:50;background:rgba(16,21,42,.55);display:flex;align-items:center;justify-content:center;padding:14px;overscroll-behavior:contain}
+.vsheet{background:var(--bg);color:var(--ink);width:min(94vw,430px);max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;box-shadow:0 18px 50px rgba(16,21,42,.35)}
+.vhead{flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.vhead .vtitle2{flex:1;min-width:0;font:700 16px/1.25 var(--display);overflow-wrap:anywhere}
+.vclose{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;font-size:17px;-webkit-tap-highlight-color:transparent}
+.vstage{flex:none;background:#10152A;display:grid;place-items:center}
+.vstage .vframe{width:min(100%,calc(54dvh * 9 / 16));aspect-ratio:9/16;max-height:54dvh}
+.vstage video,.vstage iframe{width:100%;height:100%;display:block;border:0;object-fit:contain;background:#10152A}
+.vstage .vposter{width:min(100%,calc(54dvh * 9 / 16));aspect-ratio:9/16;max-height:54dvh;background:var(--line) center/cover no-repeat;position:relative}
+.vstage .vposter-empty{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--yt) 22%,var(--surface)),color-mix(in srgb,var(--ig) 18%,var(--surface)))}
+.vstage .vposter-empty span{font:800 64px var(--display);color:var(--ink);opacity:.72}
+.vmsg{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(16,21,42,.88);color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.vbody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.vlinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vlinks a{font-size:13px;font-weight:600;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.wthumb-btn:active{transform:none}}
+
 /* comments */
 .chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -851,6 +874,184 @@ async function saveCaptionEdit(id){
     "savestat-" + id,
     `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
   if (ok){ WEEK_EDIT = null; renderCardAnimated(id); }
+}
+// ---------- video popup player (Noor, Dec 10 2026) ----------
+// Tap the thumbnail/play button: the video pops up in the middle of the
+// screen and plays, caption underneath, so Noor can match video to
+// caption and edit the caption right there.
+// Playable source, in order:
+//  1. a direct video_url/file_url on the row, if one is ever stored;
+//  2. posted videos: YouTube embed (ID from the row / known links);
+//  3. scheduled/Library videos: the actual MP4 from the PRIVATE
+//     people-tells-library repo, fetched with Noor's own GitHub key
+//     (already in the app for schedule saves) via the Contents API,
+//     played from a blob URL, cached for the session. A scheduled
+//     YouTube video is private until it publishes, so its embed will
+//     not play -- the library file is the real source. The key is only
+//     sent to api.github.com, never put in a URL or shown.
+//  4. no source: big thumbnail + honest "not linked yet", never fake play.
+const LIB_REPO_NAME = "people-tells-library";
+const LIB_CACHE = new Map();   // file -> blob URL, this session only
+let LIB_TREE = null;           // cached file listing of the library repo
+let PLAYER_ID = null, PLAYER_ABORT = null, PLAYER_SEQ = 0;
+function playerSource(v){
+  const direct = String(v.video_url || v.file_url || "").trim();
+  if (/^https?:\/\//.test(direct)) return {kind:"direct", url:direct};
+  const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
+  const yt = youtubeId(v);
+  if (allPosted && yt) return {kind:"youtube", id:yt};
+  if (v.file || v.library_path) return {kind:"library", file:v.file || "", path:v.library_path || ""};
+  if (yt) return {kind:"youtube", id:yt};
+  return {kind:"none"};
+}
+async function fetchLibraryVideo(v, onProgress, signal){
+  const file = v.file || "";
+  if (file && LIB_CACHE.has(file)) return LIB_CACHE.get(file);
+  const token = store.get("phq_token"), repo = repoInfo();
+  const owner = repo.split("/")[0];
+  if (!token || !owner) throw new Error("No GitHub key on this device yet — add it in Settings (Update keys), then tap play again. The video file sits in your private library, so Post HQ needs your key to fetch it.");
+  const libRepo = owner + "/" + LIB_REPO_NAME;
+  const gh = (path, accept) => fetch(`https://api.github.com/repos/${libRepo}${path}`,
+    {signal, headers:{Authorization:`Bearer ${token}`, Accept:accept || "application/vnd.github+json"}});
+  let path = v.library_path || "", size = 0;
+  if (!path){
+    if (!LIB_TREE){
+      const r = await gh("/git/trees/HEAD?recursive=1");
+      if (r.status === 404 || r.status === 403) throw new Error("Post HQ could not open your private library (" + LIB_REPO_NAME + "). Your GitHub key probably only has access to the post-hq repo — in the key's settings on GitHub, add " + LIB_REPO_NAME + " with Contents: Read, then tap play again.");
+      if (!r.ok) throw new Error("GitHub said " + r.status + " listing your private library.");
+      const doc = await r.json();
+      LIB_TREE = (Array.isArray(doc.tree) ? doc.tree : []).filter(x => x.type === "blob");
+    }
+    const hit = LIB_TREE.find(x => x.path === file || x.path.endsWith("/" + file));
+    if (!hit){ LIB_TREE = null; throw new Error("“" + file + "” was not found in your private library (" + LIB_REPO_NAME + ") yet, so there is no video file to play. Once the file is in the library, this button will play it."); }
+    path = hit.path; size = hit.size || 0;
+  }
+  if (size > 100 * 1024 * 1024) throw new Error("That video file is over GitHub's 100 MB limit for fetching this way, so it cannot play here yet.");
+  const enc = path.split("/").map(encodeURIComponent).join("/");
+  const r = await gh("/contents/" + enc, "application/vnd.github.raw");
+  if (r.status === 404 || r.status === 403) throw new Error("Post HQ could not fetch the video from your private library. Your GitHub key may need " + LIB_REPO_NAME + " added with Contents: Read — then tap play again.");
+  if (!r.ok) throw new Error("GitHub said " + r.status + " fetching the video file.");
+  let blob;
+  const total = Number(r.headers.get("content-length")) || size || 0;
+  if (r.body && r.body.getReader && onProgress){
+    const reader = r.body.getReader(), chunks = []; let got = 0;
+    for (;;){
+      const {done, value} = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      onProgress(total ? Math.min(99, Math.round(got / total * 100)) : 0, got);
+    }
+    blob = new Blob(chunks, {type:"video/mp4"});
+  } else blob = await r.blob();
+  if (!blob.size) throw new Error("The video file came back empty, so there is nothing to play.");
+  const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], {type:"video/mp4"}));
+  if (file) LIB_CACHE.set(file, url);
+  return url;
+}
+function playerCaptionHtml(v, editing){
+  const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
+  const links = ORDER.map(p => { const u = platformUrl(v,p); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Open on ${P[p]} ↗</a>` : ""; }).join("");
+  if (editing) return `
+    <div class="fclabel" style="margin-top:0">Caption</div>
+    <textarea class="capedit" id="mcap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(v.caption || "")}</textarea>
+    <div class="fclabel">First comment</div>
+    <textarea class="capedit" id="mfc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
+    <div class="capbtns"><button type="button" class="btn small" onclick="savePlayerCaption('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="playerEdit('${v.id}',false)">Cancel</button></div>
+    <div class="savestat" id="mstat-${v.id}"></div>
+    <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on the platforms.</div>`;
+  return `
+    <div class="fclabel" style="margin-top:0">Caption</div>
+    <div class="captext full">${v.caption ? notifHtml(v.caption) : "No caption yet."}</div>
+    ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
+    ${allPosted ? "" : `<div class="capbtns"><button type="button" class="btn quiet small" onclick="playerEdit('${v.id}',true)">Edit caption</button></div>`}
+    ${links ? `<div class="vlinks">${links}</div>` : ""}`;
+}
+function playerEdit(id, on){
+  const v = schedVideos().find(x => x.id === id), body = $("#playerBody");
+  if (!v || !body) return;
+  body.innerHTML = playerCaptionHtml(v, on);
+  if (on){ autoGrow(document.getElementById("mcap-" + id)); autoGrow(document.getElementById("mfc-" + id)); }
+}
+async function savePlayerCaption(id){
+  const capEl = document.getElementById("mcap-" + id), fcEl = document.getElementById("mfc-" + id);
+  if (!capEl || !fcEl) return;
+  const caption = capEl.value, firstComment = fcEl.value;
+  const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
+    "mstat-" + id,
+    `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
+  if (ok){ render(); playerEdit(id, false); }  // video keeps playing; caption below is fresh
+}
+function playerKey(e){ if (e.key === "Escape") closePlayer(); }
+function closePlayer(){
+  const wrap = $("#playerWrap"); if (!wrap) return;
+  const backTo = wrap.dataset.returnId;
+  PLAYER_SEQ++; PLAYER_ID = null;
+  if (PLAYER_ABORT){ try { PLAYER_ABORT.abort(); } catch(e){} PLAYER_ABORT = null; }
+  const vid = wrap.querySelector("video");
+  if (vid){ try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch(e){} }
+  wrap.remove();
+  if (!$("#notifWrap") && !$("#notifDetail") && !$("#calSheet")) unlockNotifScroll();
+  document.removeEventListener("keydown", playerKey);
+  if (backTo){ const btn = document.querySelector(`.wthumb-btn[data-play="${CSS.escape(backTo)}"]`); if (btn) btn.focus({preventScroll:true}); }
+}
+async function openPlayer(id){
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
+  closePlayer();
+  PLAYER_ID = id;
+  const seq = ++PLAYER_SEQ;
+  const thumb = videoThumb(v);
+  const poster = msg => thumb
+    ? `<div class="vposter" style="background-image:url('${esc(thumb)}')">${msg ? `<div class="vmsg">${esc(msg)}</div>` : ""}</div>`
+    : `<div class="vposter vposter-empty"><span>${esc((v.title||"?").trim().charAt(0).toUpperCase() || "?")}</span>${msg ? `<div class="vmsg">${esc(msg)}</div>` : ""}</div>`;
+  const wrap = document.createElement("div");
+  wrap.className = "vwrap"; wrap.id = "playerWrap"; wrap.dataset.returnId = id;
+  wrap.innerHTML = `<div class="vsheet" role="dialog" aria-modal="true" aria-label="Video: ${esc(v.title)}">
+    <div class="vhead"><span class="vtitle2">${esc(v.title)}</span>
+      <button type="button" class="vclose" id="playerClose" aria-label="Close video">✕</button></div>
+    <div class="vstage" id="playerStage">${poster("Loading video…")}</div>
+    <div class="vbody" id="playerBody">${playerCaptionHtml(v, false)}</div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", playerKey);
+  document.addEventListener("keydown", playerKey);
+  wrap.addEventListener("click", e => { if (e.target === wrap) closePlayer(); });
+  $("#playerClose").onclick = closePlayer;
+  $("#playerClose").focus({preventScroll:true});
+  const stage = () => $("#playerStage");
+  const stillOpen = () => seq === PLAYER_SEQ && PLAYER_ID === id && !!stage();
+  const showVideo = src => {
+    if (!stillOpen()) return;
+    stage().innerHTML = `<div class="vframe"><video controls playsinline preload="auto" ${thumb ? `poster="${esc(thumb)}"` : ""} src="${esc(src)}"></video></div>`;
+    const vid = stage().querySelector("video");
+    const play = vid.play();
+    if (play && play.catch) play.catch(() => { vid.muted = true; const p2 = vid.play(); if (p2 && p2.catch) p2.catch(()=>{}); });
+  };
+  const showYouTube = ytId => {
+    if (!stillOpen()) return;
+    stage().innerHTML = `<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&playsinline=1&rel=0" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  };
+  const src = playerSource(v);
+  try {
+    if (src.kind === "direct") showVideo(src.url);
+    else if (src.kind === "youtube") showYouTube(src.id);
+    else if (src.kind === "library"){
+      PLAYER_ABORT = ("AbortController" in window) ? new AbortController() : null;
+      const url = await fetchLibraryVideo(v, pct => {
+        if (stillOpen()) stage().innerHTML = poster(pct ? `Loading video… ${pct}%` : "Loading video…");
+      }, PLAYER_ABORT ? PLAYER_ABORT.signal : undefined);
+      showVideo(url);
+    } else if (stillOpen()){
+      stage().innerHTML = poster("Video file not linked yet — once this video is in your private library or posted on YouTube, this button will play it here.");
+    }
+  } catch(e){
+    if (!stillOpen() || (e && e.name === "AbortError")) return;
+    // Library fetch failed but YouTube already has it public: play that.
+    const yt = youtubeId(v);
+    if (yt && effStatus(v,"youtube") === "posted"){ showYouTube(yt); return; }
+    stage().innerHTML = poster(e.message || "The video could not be loaded.");
+  }
 }
 // Calendar sheet: platform times live behind the calendar icon (top-right
 // of the card), not at the bottom of the caption editor. Full-screen with
@@ -1533,7 +1734,7 @@ function viewWeek(){
     // pills link out, See more expands the caption, Edit is inside that,
     // and times live behind the calendar icon at the top-right.
     h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
-      <div class="wthumbcol">${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
+      <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="calbtn" data-cal="${esc(v.id)}" aria-label="Change schedule times for ${esc(v.title)}" onclick="openCalSheet('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`}</div>
       <div class="small${allPosted ? " s-posted" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
@@ -1849,7 +2050,7 @@ function setC(p){ CFILTER = p; render(); }
 let LAST_CHECK = null, PENDING_RENDER = false;
 function isEditing(){
   const a = document.activeElement;
-  return WEEK_EDIT !== null || !!document.getElementById("calSheet") || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
+  return WEEK_EDIT !== null || !!document.getElementById("calSheet") || !!document.querySelector("#playerWrap .capedit") || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
 }
 document.addEventListener("focusout", () => setTimeout(() => {
   if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); }
