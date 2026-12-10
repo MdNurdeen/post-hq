@@ -3,12 +3,16 @@
   "timezone": "America/Halifax",
   "updated_at": "2026-12-09T23:25:36.808955-04:00",
   "note": "Synced by laptop scheduler from library sheet.",
-  "warnings": [
+  "warnings": [],
+  "notifications": [
     {
-      "id": "PT-2026-001",
+      "id": "demo-2026-12-09-tiktok-new-wardrobe",
+      "at": "2026-12-09T23:25:36.808955-04:00",
+      "severity": "info",
       "title": "New Wardrobe",
+      "video_id": "PT-2026-001",
       "platform": "tiktok",
-      "warning": "DEMO WARNING - TikTok: found in drafts, not scheduled. Demo only, nothing is actually wrong. This is how a real warning will look."
+      "message": "Demo notification (cleared): DEMO WARNING - TikTok: found in drafts, not scheduled. Demo only, nothing is actually wrong. This is how a real warning will look."
     }
   ],
   "videos": [
@@ -74,11 +78,11 @@
         },
         "tiktok": {
           "time": "2026-12-10T07:00:00-04:00",
-          "status": "warning",
+          "status": "scheduled",
           "verified": false,
           "verified_at": null,
           "verify_note": "unverifiable on web",
-          "warning": "DEMO WARNING - TikTok: found in drafts, not scheduled. Demo only, nothing is actually wrong. This is how a real warning will look.",
+          "warning": null,
           "post_id": null,
           "url": null
         }

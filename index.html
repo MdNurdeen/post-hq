@@ -212,6 +212,22 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .err{color:var(--signal);font-size:14px;min-height:20px;margin-top:8px}
 .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-top:12px;font-weight:500}
 @media (prefers-reduced-motion: reduce){ .refresh.busy svg{animation:none} }
+
+/* notifications */
+.bell{position:relative;width:42px;height:42px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
+.bell svg{width:20px;height:20px}
+.bell .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--signal,#E5483F);color:#fff;font:700 11px/18px var(--body);text-align:center}
+.notifwrap{position:fixed;inset:0;z-index:30;background:rgba(16,21,42,.45);display:flex;align-items:flex-end;justify-content:center}
+.notifpanel{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 -12px 40px rgba(16,21,42,.25)}
+.notifpanel h2{margin:0;font:700 19px var(--display)}
+.notifhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.notifhead .sp{flex:1}
+.notif{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.notif .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#7884AA}
+.notif.sev-warning .dot{background:#D99A16}.notif.sev-error .dot{background:#E5483F}.notif.sev-success .dot{background:#2E9E5B}.notif.sev-info .dot{background:#4A6FD9}
+.notif.unread .nmsg{font-weight:600}
+.notif .nmsg{line-height:1.4;overflow-wrap:anywhere}
+.notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
 </style>
 </head>
 <body>
@@ -235,6 +251,7 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
     <header class="top">
       <svg class="mark"><use href="#eye"/></svg>
       <div class="who"><select id="brand" class="hidden" aria-label="Channel"></select><b id="brandName">People Tells</b><span id="updated"></span></div>
+      <button class="bell" id="bellBtn" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg><span class="badge hidden" id="bellBadge"></span></button>
       <button class="refresh" id="refreshBtn" aria-label="Refresh numbers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     </header>
     <div id="view"></div>
@@ -289,6 +306,7 @@ async function loadSchedule(){
     if (!r.ok){ SCHED_STATE = "missing"; SCHED = null; }
     else { SCHED = await r.json(); SCHED_STATE = "ok"; }
   } catch(e){ SCHED_STATE = "missing"; SCHED = null; }
+  updateBell();
   if (DATA) render();
 }
 const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos : [];
@@ -310,6 +328,57 @@ function warnBanner(){
     w.map(x => `<p>${esc(x.title)} — ${esc(x.warning)}</p>`).join("") + `</div>`;
 }
 const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
+
+// ---------- notifications (history in schedule.json, read state on device) ----------
+const notifIds = k => { try { return JSON.parse(store.get(k) || "[]"); } catch(e){ return []; } };
+function notifications(){
+  const out = [], seen = new Set();
+  const add = n => { if (!n || !n.message) return; const id = n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message;
+    if (seen.has(id)) return; seen.add(id);
+    out.push({id, at:n.at||null, severity:n.severity||"warning", message:n.message, title:n.title||"", platform:n.platform||""}); };
+  if (SCHED && Array.isArray(SCHED.notifications)) SCHED.notifications.forEach(add);
+  // Active warnings also show here even if an older script wrote no history.
+  schedWarnings().forEach(w => add({id:"warn|"+w.id+"|"+w.platform+"|"+w.warning, at:(SCHED&&SCHED.updated_at)||null,
+    severity:"warning", title:w.title, platform:w.platform, message:w.title + " — " + w.warning}));
+  const cleared = new Set(notifIds("phq_notif_cleared"));
+  return out.filter(n => !cleared.has(n.id))
+    .sort((a,b) => String(b.at||"").localeCompare(String(a.at||""))).slice(0,50);
+}
+function updateBell(){
+  const badge = $("#bellBadge"); if (!badge) return;
+  const read = new Set(notifIds("phq_notif_read"));
+  const n = notifications().filter(x => !read.has(x.id)).length;
+  badge.textContent = n > 99 ? "99+" : String(n);
+  badge.classList.toggle("hidden", n === 0);
+}
+function closeNotifs(){ const el = $("#notifWrap"); if (el) el.remove(); }
+function openNotifs(){
+  closeNotifs();
+  const read = new Set(notifIds("phq_notif_read"));
+  const list = notifications();
+  const wrap = document.createElement("div");
+  wrap.className = "notifwrap"; wrap.id = "notifWrap";
+  wrap.innerHTML = `<div class="notifpanel" role="dialog" aria-label="Notifications">
+    <div class="notifhead"><h2>Notifications</h2><span class="sp"></span>
+    ${list.length ? `<button class="linkbtn" id="notifReadAll">Mark all read</button>
+    <button class="linkbtn" id="notifClear">Clear history</button>` : ""}
+    <button class="linkbtn" id="notifClose">Close</button></div>
+    ${list.length ? list.map(n => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}">
+      <span class="dot"></span><div><div class="nmsg">${esc(n.message)}</div>
+      <div class="ntime">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div></div></div>`).join("")
+      : `<div class="empty">No notifications yet. Warnings from the scheduler will show up here.</div>`}
+  </div>`;
+  document.body.appendChild(wrap);
+  wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
+  $("#notifClose").onclick = closeNotifs;
+  const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
+    store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), ...list.map(n=>n.id)])].slice(-200)));
+    updateBell(); openNotifs(); };
+  const cl = $("#notifClear"); if (cl) cl.onclick = () => {
+    if (!confirm("Clear notification history on this device?")) return;
+    store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), ...list.map(n=>n.id)])].slice(-200)));
+    updateBell(); openNotifs(); };
+}
 const schedEarliest = v => ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
 function schedIdFor(text){
   const key = norm(firstLine(text)).slice(0,40), hay = norm(text);
@@ -995,6 +1064,7 @@ function tiktokPanel(){
 }
 
 function render(){
+  updateBell();
   if (!DATA) return;
   const sel = $("#brand");
   if (DATA.brands.length > 1){
@@ -1014,6 +1084,7 @@ let lastY = 0;
 addEventListener("scroll", () => { const y = scrollY, nav = document.querySelector("nav"); if (!nav) return; if (y > 140 && y > lastY + 6) nav.classList.add("hide"); else if (y < lastY - 6 || y < 60) nav.classList.remove("hide"); lastY = y; }, {passive:true});
 $("#brand").onchange = e => { BRAND = +e.target.value; render(); };
 $("#refreshBtn").onclick = refresh;
+$("#bellBtn").onclick = openNotifs;
 $("#unlockBtn").onclick = () => tryUnlock($("#pw").value, $("#remember").checked);
 $("#pw").onkeydown = e => { if (e.key === "Enter") $("#unlockBtn").click(); };
 const saved = store.get("phq_pw");
