@@ -83,15 +83,15 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 /* platform marks */
 .pf{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
 .pf i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
-/* Marks keep their shapes elsewhere but take each platform's logo colour
-   (Noor, Dec 10 2026): YouTube red, Instagram gradient, TikTok cyan-green
-   #25F4EE (not black) with a pink offset accent. */
-.pf-youtube i{background:#FF0000}
-.pf-instagram i{background:linear-gradient(45deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF);border-radius:50%}
+/* Small marks echo each logo's shape (Noor, Dec 10 2026): YouTube red
+   play triangle, Instagram rounded-square gradient, TikTok cyan-green
+   #25F4EE diamond with pink offset accent, Facebook blue circle. */
+.pf-youtube i{background:#FF0000;width:10px;height:10px;border-radius:0;clip-path:polygon(12% 4%,96% 50%,12% 96%)}
+.pf-instagram i{background:linear-gradient(45deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF);border-radius:3px}
 .pf-tiktok i{background:#25F4EE;transform:rotate(45deg);width:8px;height:8px;box-shadow:1px 1px 0 rgba(254,44,85,.85)}
 .pf-facebook i{background:#1877F2;border-radius:50%} .pf-pinterest i{background:#E60023;border-radius:50%}
 /* Follower cards: small actual platform logos (Noor, Dec 10 2026) instead
-   of the square/round/diamond marks above, which stay elsewhere. */
+   of the shape marks above, which stay elsewhere. */
 .pf .plogo{width:16px;height:16px;flex:none;display:block;overflow:visible}
 
 /* the rundown: today's running order with a live "now" line.
