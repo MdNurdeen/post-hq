@@ -380,7 +380,10 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard .pill{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:36px;padding:5px 12px;border-radius:999px;white-space:nowrap;overflow:visible}
 .wcard a.pill-link{min-height:36px;padding:5px 12px}
 .wcard .pill .pf{gap:0;flex:none}
-.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;flex:1 1 auto;min-width:0;text-align:center}
+/* Time underlined (Noor, Dec 10 2026): a line under the time, e.g.
+   7:15 AM, so the pill reads like a table row. Underline sits under
+   the time text only; balanced spacing above is unchanged. */
+.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;flex:1 1 auto;min-width:0;text-align:center;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
 .wcard .pstat{flex:none;width:17px;height:17px;display:grid;place-items:center;font-size:11px;font-weight:900;line-height:1;color:#fff;border-radius:50%}
 .wcard .pstat.st-posted{background:#177A4A}
 .wcard .pstat.st-scheduled{background:#F2C230;color:#7A5A00;box-shadow:inset 0 0 0 1px #D9A400}
