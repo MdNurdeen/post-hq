@@ -404,6 +404,18 @@ a.pill-link{min-height:34px;padding:5px 10px}
   .wcard .pill{padding:5px 11px;gap:5px}
   .wcard a.pill-link{padding:5px 11px}
 }
+/* Laptop pill fit (Noor, Dec 10 2026): four pills share the card width,
+   so each is far narrower than on phone (two per line). The old padding
+   + gaps left too little room and the centred time spilled under the
+   status circle, overlapping the M in AM. Laptop only: tighter insets
+   and gaps, slightly smaller time/status, and the time never shrinks
+   below its own text — mark left, time centred, status right inset. */
+@media (min-width:481px){
+  .wcard .pill{padding:5px 8px;gap:4px}
+  .wcard a.pill-link{padding:5px 8px}
+  .wcard .pill .ptime{font-size:11px;flex:1 1 auto;min-width:max-content}
+  .wcard .pstat{width:16px;height:16px}
+}
 /* Comment thread (Noor, Dec 10 2026): NO dots and NO extra line down
    the left of the card. The round profile avatars themselves are
    connected R -> P -> R by a soft thread through their centres.
