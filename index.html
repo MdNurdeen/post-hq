@@ -1710,6 +1710,8 @@ function viewWeek(){
   h += weekChips(counts);
   if (WFILTER === "queued") h += `<div class="btns" style="margin:0 0 12px"><button class="btn" onclick="requestSchedule()">Schedule</button></div>`;
   const ordered = vids.filter(v => secOf(v).toLowerCase() === WFILTER);
+  // Posted stacks newest-first (today's post on top); Scheduled/Library stay soonest-first.
+  if (WFILTER === "posted") ordered.sort((a,b) => (schedEarliest(b)||"0000").localeCompare(schedEarliest(a)||"0000"));
   if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing here right now.</div></div>`;
   let lastDay = "";
   for (const v of ordered){
