@@ -1,4 +1,1 @@
-{
-  "version": 1,
-  "announcements": []
-}
+{"announcements":[{"at":"2026-12-10T00:56:00-04:00","audience":"all","category":"update","id":"welcome-2026-12-10","message":"This is your first notification from the sheet. Schedule updates, app news and anything important will land here. Mark it read or delete it — it stays gone.","severity":"success","title":"Welcome to Post HQ notifications"}],"version":1}
