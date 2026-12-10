@@ -192,7 +192,7 @@ input[type=text],input[type=password]{width:100%;font:16px var(--body);padding:1
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600}
 .btn.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:14px;z-index:20}
+.toast{pointer-events:none;position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-size:14px;z-index:20}
 .toast.bad{background:var(--signal);color:#fff}
 .sample{font-size:13px;background:var(--surface);border:1px dashed var(--faint);border-radius:12px;padding:8px 12px;margin-bottom:14px;color:var(--soft)}
 
@@ -555,7 +555,6 @@ async function tryUnlock(pw, remember){
     if (remember) store.set("phq_pw", pw);
     loadVault(); loadSchedule();
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
-    autoRefresh("open"); // fresh numbers right away, same as tapping Refresh
   } catch(e){
     PASSWORD = null;
     $("#pwErr").textContent = e.name === "OperationError" ? "That password didn't open it. Try again." : e.message;
@@ -598,7 +597,7 @@ async function refresh(quietArg){
     const f = await gh("/contents/data/dashboard.enc?ref=main", {headers:{Accept:"application/vnd.github.raw"}});
     await loadData(f.ok ? await f.text() : null);
     await loadSchedule();
-    LAST_CHECK = new Date(); LAST_AUTO = Date.now();
+    LAST_CHECK = new Date();
     render();
     if (!quiet) toast("Numbers updated.");
     btn.disabled = false; btn.classList.remove("busy");
@@ -1219,7 +1218,6 @@ function tiktokPanel(){
 
 function render(){
   updateBell();
-  if (SUPPRESS_RENDER > 0){ PENDING_RENDER = true; return; }
   if (!DATA) return;
   const sel = $("#brand");
   if (DATA.brands.length > 1){
@@ -1234,48 +1232,21 @@ function render(){
 function go(t){ TAB = t; render(); window.scrollTo(0,0); }
 function setC(p){ CFILTER = p; render(); }
 
-// ---------- auto-refresh: the Refresh button, by itself ----------
-// Noor (Dec 10 2026): run the exact same refresh-button logic automatically —
-// immediately when the app opens / returns to foreground, then every 2 minutes
-// while open (gentle on platform APIs/quotas; a run takes about a minute and
-// overlapping runs are skipped). Quiet mode: no toasts, no Settings yank.
-// iOS cannot run a home-screen web app continuously in the background, so
-// this makes numbers fresh on open and keeps them live while open.
-let AUTO_BUSY = false, LAST_AUTO = 0, LAST_CHECK = null, SUPPRESS_RENDER = 0, PENDING_RENDER = false;
+// ---------- auto-refresh: DISABLED (Dec 10 2026) ----------
+// Noor reported the app slowed and Week/Settings clicks stopped responding
+// after auto-refresh went live, and agreed to pause it. Cause: quiet runs
+// suppressed render() for the ~1 minute each run took, so nav taps changed
+// TAB but the view never re-rendered -- clicks looked dead half the time.
+// No interval and no on-open/foreground triggers remain; the manual Refresh
+// button is the only refresh. render() is never suppressed.
+let LAST_CHECK = null, PENDING_RENDER = false;
 function isEditing(){
   const a = document.activeElement;
   return WEEK_OPEN !== null || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
 }
-async function autoRefresh(why){
-  if (!DATA || !PASSWORD || AUTO_BUSY || document.hidden) return;
-  if (why !== "interval" && Date.now() - LAST_AUTO < 30000) return; // pageshow+focus+visible fire together
-  AUTO_BUSY = true; LAST_AUTO = Date.now(); SUPPRESS_RENDER++;
-  try {
-    await Promise.allSettled([refresh(true), loadTikTok()]);
-  } finally {
-    SUPPRESS_RENDER--; AUTO_BUSY = false;
-    updateBell();
-    if (isEditing()){
-      PENDING_RENDER = true; // never clobber an open editor / focused field
-      const u = $("#updated");
-      if (u && DATA && LAST_CHECK) u.textContent = `Updated ${ago(DATA.generated_at)} · checked ${ago(LAST_CHECK)}`;
-    } else {
-      PENDING_RENDER = false;
-      const y = scrollY; render(); scrollTo(0, y);
-    }
-  }
-}
-addEventListener("pageshow", () => autoRefresh("pageshow"));
-addEventListener("focus", () => autoRefresh("focus"));
-document.addEventListener("visibilitychange", () => { if (!document.hidden) autoRefresh("visible"); });
 document.addEventListener("focusout", () => setTimeout(() => {
   if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); }
 }, 300));
-setInterval(() => {
-  if (document.hidden || !DATA) return;
-  if (PENDING_RENDER && !isEditing()){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); return; }
-  autoRefresh("interval");
-}, 120000);
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
 let lastY = 0;
