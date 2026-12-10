@@ -16,7 +16,7 @@ After that the platforms post by themselves, so the Mac can be off.
 
 WEEK is a folder in weeks/ (e.g. weeks/2026-12-14) holding schedule.csv and the videos.
 
-Order (Noor, Dec 9 2026): ONE PLATFORM AT A TIME — all videos to Meta
+Order (, Dec 9 2026): ONE PLATFORM AT A TIME — all videos to Meta
 (Instagram/Facebook) first, then all to YouTube, then all to TikTok.
 No switching screens per video.
 
@@ -226,7 +226,7 @@ def dashboard_password():
 
 def sync_to_post_hq(posts):
     from lockbox import lock, unlock
-    brand = SETTINGS.get("brand", "People Tells")
+    brand = SETTINGS.get("brand", "My Channel")
     items = []
     for post in posts:
         plats = {}
@@ -352,7 +352,7 @@ def cmd_setup(_):
                                  "--no-default-browser-check", *urls],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print("\nA separate Chrome window opened with YouTube Studio, Meta Business Suite and TikTok.")
-        print("Sign in to each one there (YouTube: the People Tells account). This is saved for next time.")
+        print("Sign in to each one there (YouTube: the the channel account). This is saved for next time.")
         input("When all three are signed in, press Enter here to close that window: ")
         proc.terminate()
         try:
@@ -423,7 +423,7 @@ def cmd_run(a):
     applied = load_applied(week)
     jobs, changed = [], []
     # Platform-first: every video to Meta, then every video to YouTube,
-    # then every video to TikTok (Noor, Dec 9 2026).
+    # then every video to TikTok (, Dec 9 2026).
     for p in PLATFORMS:
         if p not in only:
             continue

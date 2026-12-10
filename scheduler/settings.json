@@ -1,12 +1,1 @@
-{
-  "brand": "People Tells",
-  "timezone": "America/Halifax",
-  "meta": {
-    "business_id": "2477523012740166",
-    "page_id": "1413307405199790",
-    "page_name": "People Tells",
-    "instagram_username": "people_tells",
-    "also_facebook": true
-  },
-  "youtube_channel_id": "UClYgVBkFQTiXDEtgKmAebsA"
-}
+{"brand":"My Channel","meta":{"also_facebook":true,"business_id":"","instagram_username":"","page_id":"","page_name":""},"note":"Blank template only. The laptop scheduler keeps its real settings locally on the Mac; never commit real account IDs or names to this public repo, and never overwrite the Mac's local settings.json with this template.","timezone":"America/Halifax","youtube_channel_id":""}
