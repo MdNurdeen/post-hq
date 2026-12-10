@@ -539,6 +539,7 @@ async function tryUnlock(pw, remember){
     if (remember) store.set("phq_pw", pw);
     loadVault(); loadSchedule();
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
+    autoRefresh("open"); // fresh numbers right away, same as tapping Refresh
   } catch(e){
     PASSWORD = null;
     $("#pwErr").textContent = e.name === "OperationError" ? "That password didn't open it. Try again." : e.message;
@@ -557,12 +558,14 @@ function toast(msg, bad){
 }
 
 // ---------- refresh via GitHub Actions ----------
-async function refresh(){
+async function refresh(quietArg){
+  const quiet = quietArg === true; // auto-refresh: same logic, no toasts / no Settings yank
   const token = store.get("phq_token"), repo = repoInfo();
   const btn = $("#refreshBtn");
-  if (!token || !repo){ go("settings"); toast("Add your GitHub key here to use Refresh."); return; }
+  if (btn.disabled) return false; // a refresh (manual or auto) is already running
+  if (!token || !repo){ if (!quiet){ go("settings"); toast("Add your GitHub key here to use Refresh."); } return false; }
   const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json", ...(opt.headers||{})}});
-  btn.disabled = true; btn.classList.add("busy"); toast("Getting fresh numbers. This takes about a minute.");
+  btn.disabled = true; btn.classList.add("busy"); if (!quiet) toast("Getting fresh numbers. This takes about a minute.");
   try {
     const started = Date.now() - 5000;
     const d = await gh("/actions/workflows/refresh.yml/dispatches", {method:"POST", body: JSON.stringify({ref:"main"})});
@@ -578,9 +581,15 @@ async function refresh(){
     if (run.conclusion !== "success") throw new Error("The update didn't finish. Open GitHub, then Actions, to see why.");
     const f = await gh("/contents/data/dashboard.enc?ref=main", {headers:{Accept:"application/vnd.github.raw"}});
     await loadData(f.ok ? await f.text() : null);
-    toast("Numbers updated.");
-  } catch(e){ toast(e.message, true); }
+    await loadSchedule();
+    LAST_CHECK = new Date(); LAST_AUTO = Date.now();
+    render();
+    if (!quiet) toast("Numbers updated.");
+    btn.disabled = false; btn.classList.remove("busy");
+    return true;
+  } catch(e){ if (!quiet) toast(e.message, true); }
   btn.disabled = false; btn.classList.remove("busy");
+  return false;
 }
 
 // ---------- data helpers ----------
@@ -1013,11 +1022,11 @@ async function loadTikTok(retried){
     // Access tokens expire in a day; refresh once instead of dropping TikTok.
     if (!retried && await refreshTikTokToken()) return loadTikTok(true);
     TT.error = e.message;
-    if (DATA) render();
+    if (DATA && !isEditing()) render(); else if (DATA) PENDING_RENDER = true;
     return;
   }
   TT.busy = false;
-  if (DATA) render();
+  if (DATA && !isEditing()) render(); else if (DATA) PENDING_RENDER = true;
 }
 async function handleTikTokReturn(){
   const q = new URLSearchParams(location.search);
@@ -1065,19 +1074,63 @@ function tiktokPanel(){
 
 function render(){
   updateBell();
+  if (SUPPRESS_RENDER > 0){ PENDING_RENDER = true; return; }
   if (!DATA) return;
   const sel = $("#brand");
   if (DATA.brands.length > 1){
     sel.classList.remove("hidden"); $("#brandName").classList.add("hidden");
     sel.innerHTML = DATA.brands.map((b,i) => `<option value="${i}" ${i===BRAND?"selected":""}>${esc(b.name)}</option>`).join("");
   } else $("#brandName").textContent = DATA.brands[0].name;
-  $("#updated").textContent = `Updated ${ago(DATA.generated_at)}`;
+  $("#updated").textContent = `Updated ${ago(DATA.generated_at)}` + (LAST_CHECK ? ` · checked ${ago(LAST_CHECK)}` : "");
   const v = {today:viewToday, week:viewWeek, posts:viewStories, comments:viewComments, settings:viewSettings}[TAB]();
   $("#view").innerHTML = (DATA.demo ? `<div class="sample">You're looking at sample data. Real numbers appear after setup.</div>` : "") + v;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === TAB ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
 }
 function go(t){ TAB = t; render(); window.scrollTo(0,0); }
 function setC(p){ CFILTER = p; render(); }
+
+// ---------- auto-refresh: the Refresh button, by itself ----------
+// Noor (Dec 10 2026): run the exact same refresh-button logic automatically —
+// immediately when the app opens / returns to foreground, then every 2 minutes
+// while open (gentle on platform APIs/quotas; a run takes about a minute and
+// overlapping runs are skipped). Quiet mode: no toasts, no Settings yank.
+// iOS cannot run a home-screen web app continuously in the background, so
+// this makes numbers fresh on open and keeps them live while open.
+let AUTO_BUSY = false, LAST_AUTO = 0, LAST_CHECK = null, SUPPRESS_RENDER = 0, PENDING_RENDER = false;
+function isEditing(){
+  const a = document.activeElement;
+  return WEEK_OPEN !== null || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
+}
+async function autoRefresh(why){
+  if (!DATA || !PASSWORD || AUTO_BUSY || document.hidden) return;
+  if (why !== "interval" && Date.now() - LAST_AUTO < 30000) return; // pageshow+focus+visible fire together
+  AUTO_BUSY = true; LAST_AUTO = Date.now(); SUPPRESS_RENDER++;
+  try {
+    await Promise.allSettled([refresh(true), loadTikTok()]);
+  } finally {
+    SUPPRESS_RENDER--; AUTO_BUSY = false;
+    updateBell();
+    if (isEditing()){
+      PENDING_RENDER = true; // never clobber an open editor / focused field
+      const u = $("#updated");
+      if (u && DATA && LAST_CHECK) u.textContent = `Updated ${ago(DATA.generated_at)} · checked ${ago(LAST_CHECK)}`;
+    } else {
+      PENDING_RENDER = false;
+      const y = scrollY; render(); scrollTo(0, y);
+    }
+  }
+}
+addEventListener("pageshow", () => autoRefresh("pageshow"));
+addEventListener("focus", () => autoRefresh("focus"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoRefresh("visible"); });
+document.addEventListener("focusout", () => setTimeout(() => {
+  if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); }
+}, 300));
+setInterval(() => {
+  if (document.hidden || !DATA) return;
+  if (PENDING_RENDER && !isEditing()){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); return; }
+  autoRefresh("interval");
+}, 120000);
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
 let lastY = 0;
