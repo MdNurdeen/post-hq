@@ -1280,7 +1280,20 @@ function weekChips(counts){ return `<div class="chips">${[["posted","Posted"],["
 
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
-function effStatus(v, p){ if ((v.platforms[p]||{}).status === "posted") return "posted"; if (livePer(v)[p]) return "posted"; return (v.platforms[p]||{}).status || ""; }
+// Clock truth: a platform marked "scheduled" whose time has passed has gone
+// live inside that platform (they publish on their own), even if nothing has
+// flipped the stored status to "posted" yet — e.g. She Begged Him to Open Up
+// (Dec 9, 7 PM) sat in Scheduled because its row still said "scheduled".
+function effStatus(v, p){
+  const s = (v.platforms||{})[p] || {};
+  if (s.status === "posted" || s.status === "done") return "posted";
+  if (livePer(v)[p]) return "posted";
+  if (s.status === "scheduled" && s.time){
+    const t = Date.parse(s.time);
+    if (!isNaN(t) && t <= Date.now()) return "posted";
+  }
+  return s.status || "";
+}
 // Posted-video links/thumbnails: schedule rows do not always carry URLs or a
 // thumbnail (She Begged Him to Open Up had neither), so fall back to live
 // story data, IDs already in the row, and this small known-links map.
