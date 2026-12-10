@@ -71,11 +71,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .pf{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft);white-space:nowrap}
 .pf i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:none}
 /* Marks keep their shapes elsewhere but take each platform's logo colour
-   (Noor, Dec 10 2026): YouTube red, Instagram gradient, TikTok ink
-   (black in light, near-white in dark) with cyan/pink offset accents. */
+   (Noor, Dec 10 2026): YouTube red, Instagram gradient, TikTok cyan-green
+   #25F4EE (not black) with a pink offset accent. */
 .pf-youtube i{background:#FF0000}
 .pf-instagram i{background:linear-gradient(45deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF);border-radius:50%}
-.pf-tiktok i{background:var(--ink);transform:rotate(45deg);width:8px;height:8px;box-shadow:-1px -1px 0 rgba(37,244,238,.85),1px 1px 0 rgba(254,44,85,.85)}
+.pf-tiktok i{background:#25F4EE;transform:rotate(45deg);width:8px;height:8px;box-shadow:1px 1px 0 rgba(254,44,85,.85)}
 .pf-facebook i{background:#1877F2;border-radius:50%} .pf-pinterest i{background:#E60023;border-radius:50%}
 /* Follower cards: small actual platform logos (Noor, Dec 10 2026) instead
    of the square/round/diamond marks above, which stay elsewhere. */
@@ -95,6 +95,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot.next::before{border-color:var(--ink);background:var(--ok)}
 .slot.problem::before{background:var(--signal);border-color:var(--signal)}
 .slot .title{font-weight:600;line-height:1.3}
+/* Status pill sits beside the title (Noor, Dec 10 2026), not after the
+   platform pills; title wraps, pill never overlaps or leaves the screen. */
+.slot .titlerow{display:flex;align-items:center;gap:8px}
+.slot .titlerow .title{min-width:0;overflow-wrap:anywhere}
+.slot .titlerow .state{flex:none;white-space:nowrap}
 .slot .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:3px}
 .slot.past:not(.posted):not(.problem){opacity:.7}
 .state{font-size:13px;font-weight:600}
@@ -1539,8 +1544,8 @@ function slotRow(s, cls){
   const [hm, ap] = fmtTime(s.time).split(" ");
   const link = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${pf(s.platform)}</a>` : pf(s.platform);
   return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
-    <div class="title">${esc(s.title)}</div>
-    <div class="row">${link}<span class="state s-${s.status}">${esc(stateText(s))}</span></div></div>`;
+    <div class="titlerow"><span class="title">${esc(s.title)}</span><span class="state s-${s.status}">${esc(stateText(s))}</span></div>
+    <div class="row">${link}</div></div>`;
 }
 
 function groupRow(g, cls){
@@ -1553,8 +1558,8 @@ function groupRow(g, cls){
   const state = nPosted === g.slots.length ? "Posted" : (nPosted ? nPosted + " of " + g.slots.length + " posted" : "Scheduled");
   const stCls = nPosted === g.slots.length ? "s-posted" : "s-scheduled";
   return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
-    <div class="title">${esc(g.title)}</div>
-    <div class="row">${pills}<span class="state ${stCls}">${state}</span></div></div>`;
+    <div class="titlerow"><span class="title">${esc(g.title)}</span><span class="state ${stCls}">${state}</span></div>
+    <div class="row">${pills}</div></div>`;
 }
 
 function viewToday(){
