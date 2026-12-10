@@ -363,14 +363,17 @@ a.pill-link{min-height:34px;padding:5px 10px}
    compact and left-aligned with equal segments sized to the labels;
    the selected segment keeps its raised surface pill. Same treatment
    for the identical Comments platform filter and the Week
-   Posted/Scheduled/Library control. Phone keeps the full-width bar
-   so segments stay easy to tap and labels still fit. */
+   Posted/Scheduled/Library control. On phone the bar is full-width
+   but segments are a strict equal-column grid (Noor, Dec 10 2026:
+   buttons looked unevenly spaced / unchanged on phone) with a
+   slightly smaller centred label so Instagram/Facebook fit whole,
+   no ellipsis and no sideways scroll. */
 .chips{display:flex;gap:4px;overflow-x:auto;width:100%;max-width:420px;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .weekchips{max-width:360px}
 .chip{flex:1 1 0;min-width:0;padding:8px 6px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
-@media (max-width:480px){.chips,.weekchips{max-width:none}.chip{padding:8px 4px}}
+@media (max-width:480px){.chips,.weekchips{max-width:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;overflow:hidden}.chip{padding:9px 1px;font-size:clamp(10.5px,3vw,12px);letter-spacing:-.2px;text-align:center;text-overflow:clip}.weekchips .chip{padding:9px 2px;font-size:12.5px}.weekchips .chip::before{margin-right:4px}}
 .weekchips .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
 /* Week filter dot colour = status (Noor, Dec 10 2026): Posted green,
    Scheduled yellow, Library grey (the faint default above). */
