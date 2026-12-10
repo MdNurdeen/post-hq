@@ -27,6 +27,7 @@ jobs:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
           IG_TOKEN_PEOPLE_TELLS: ${{ secrets.IG_TOKEN_PEOPLE_TELLS }}
+          FB_PAGE_TOKEN_PEOPLE_TELLS: ${{ secrets.FB_PAGE_TOKEN_PEOPLE_TELLS }}
           GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
           TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
