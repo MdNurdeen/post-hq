@@ -357,10 +357,20 @@ a.pill-link{min-height:34px;padding:5px 10px}
 @media (prefers-reduced-motion:reduce){.wthumb-btn:active{transform:none}}
 
 /* comments */
-.chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
+/* Segmented filter controls (Noor, Dec 10 2026): on laptop the Stories
+   All/YouTube/TikTok/Instagram/Facebook control stretched the full
+   column with empty gaps inside every segment. Keep the control
+   compact and left-aligned with equal segments sized to the labels;
+   the selected segment keeps its raised surface pill. Same treatment
+   for the identical Comments platform filter and the Week
+   Posted/Scheduled/Library control. Phone keeps the full-width bar
+   so segments stay easy to tap and labels still fit. */
+.chips{display:flex;gap:4px;overflow-x:auto;width:100%;max-width:420px;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:1 1 0;min-width:0;padding:8px 4px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weekchips{max-width:360px}
+.chip{flex:1 1 0;min-width:0;padding:8px 6px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
+@media (max-width:480px){.chips,.weekchips{max-width:none}.chip{padding:8px 4px}}
 .weekchips .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
 /* Week filter dot colour = status (Noor, Dec 10 2026): Posted green,
    Scheduled yellow, Library grey (the faint default above). */
@@ -512,7 +522,7 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .fgraph svg{width:100%;height:auto;display:block;margin-top:8px}
 .fgraph .axis{font-size:11px;fill:var(--faint)}
 .fgraph .fnote{font-size:13px;color:var(--soft);margin-top:6px}
-.fgraph .chips{margin:8px 0 0;padding:0;gap:2px;background:transparent;border-radius:0}
+.fgraph .chips{margin:8px 0 0;padding:0;gap:2px;background:transparent;border-radius:0;max-width:none}
 .fgraph .chip{padding:8px 4px;font-size:13px;font-weight:500;min-height:38px;color:var(--faint);background:transparent;border-radius:999px;box-shadow:none}
 .fgraph .chip[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--soft);font-weight:600;box-shadow:none}
 
