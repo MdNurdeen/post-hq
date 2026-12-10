@@ -81,26 +81,27 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
    of the square/round/diamond marks above, which stay elsewhere. */
 .pf .plogo{width:16px;height:16px;flex:none;display:block;overflow:visible}
 
-/* the rundown: today's running order with a live "now" line */
-.rundown{position:relative;margin-top:18px;padding-left:76px}
+/* the rundown: today's running order with a live "now" line.
+   Breathing room (Noor, Dec 10 2026): airier rows, still scannable. */
+.rundown{position:relative;margin-top:22px;padding-left:76px}
 .rundown::before{content:"";position:absolute;left:62px;top:6px;bottom:6px;width:2px;background:var(--line);border-radius:2px}
-.slot{position:relative;padding:10px 0 14px}
-.slot .t{position:absolute;left:-76px;top:9px;width:56px;text-align:right;font:700 15px/1.2 var(--display);font-variant-numeric:tabular-nums}
-.slot .t small{display:block;font:500 11px var(--body);color:var(--faint)}
-.slot::before{content:"";position:absolute;left:-18px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
+.slot{position:relative;padding:16px 0 20px}
+.slot .t{position:absolute;left:-76px;top:15px;width:56px;text-align:right;font:700 15px/1.25 var(--display);font-variant-numeric:tabular-nums}
+.slot .t small{display:block;margin-top:2px;font:500 11px var(--body);color:var(--faint)}
+.slot::before{content:"";position:absolute;left:-18px;top:20px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
 /* Today dot: green as it was before the pill-colour change (Noor, Dec 10
    2026) — scheduled/posted groups green, never bright yellow; next-up
    keeps its ink ring around the green fill; problem stays red */
 .slot.scheduled::before,.slot.posted::before{background:var(--ok);border-color:var(--ok)}
 .slot.next::before{border-color:var(--ink);background:var(--ok)}
 .slot.problem::before{background:var(--signal);border-color:var(--signal)}
-.slot .title{font-weight:600;line-height:1.3}
+.slot .title{font-weight:600;line-height:1.4}
 /* Status pill sits beside the title (Noor, Dec 10 2026), not after the
    platform pills; title wraps, pill never overlaps or leaves the screen. */
-.slot .titlerow{display:flex;align-items:center;gap:8px}
+.slot .titlerow{display:flex;align-items:center;gap:10px}
 .slot .titlerow .title{min-width:0;overflow-wrap:anywhere}
 .slot .titlerow .state{flex:none;white-space:nowrap}
-.slot .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:3px}
+.slot .row{display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;margin-top:9px}
 .slot.past:not(.posted):not(.problem){opacity:.7}
 .state{font-size:13px;font-weight:600}
 .s-posted,.s-upcoming,.s-scheduled,.s-posting{color:var(--soft)} .s-failed,.s-missing{color:var(--signal)} .s-unknown{color:var(--faint)}
@@ -112,7 +113,7 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot .state.s-scheduled,.slot .state.s-upcoming,.slot .state.s-posting{background:var(--sched-bg);color:var(--sched)}
 .slot .state.s-failed,.slot .state.s-missing{background:var(--failed-bg);color:var(--failed-ink)}
 .slot .state.s-unknown{background:var(--library-bg);color:var(--library-ink)}
-.now{position:relative;height:0;margin:6px 0 10px}
+.now{position:relative;height:0;margin:10px 0 14px}
 .now::before{content:"";position:absolute;left:-14px;right:0;top:0;height:2px;background:var(--signal)}
 .now span{position:absolute;left:-76px;top:-9px;width:56px;text-align:right;font:700 12px/18px var(--body);color:var(--signal)}
 .now::after{content:"";position:absolute;left:-19px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--signal)}
