@@ -1372,9 +1372,10 @@ function stories(){
 }
 function shareBar(parts){
   // Bar segments match the platform icon colours (Noor, Dec 10 2026):
-  // YouTube red, Instagram logo gradient, TikTok cyan-green, Facebook blue.
-  // Scoped here so --yt/--ig/--tt (follower graph lines, card tints) stay.
-  const BAR = {youtube:"#FF0000", instagram:"linear-gradient(90deg,#FEDA75,#FA7E1E 45%,#D62976 70%,#962FBF)", tiktok:"#25F4EE", facebook:"#1877F2"};
+  // YouTube red, Instagram solid pink (Noor: no gradient in the bar),
+  // TikTok cyan-green, Facebook blue. Scoped here so --yt/--ig/--tt
+  // (follower graph lines, card tints) and the IG logo/mark gradients stay.
+  const BAR = {youtube:"#FF0000", instagram:"#D62976", tiktok:"#25F4EE", facebook:"#1877F2"};
   const total = parts.reduce((n,x) => n + x.v, 0);
   if (!total) return `<div class="share"></div>`;
   return `<div class="share" role="img" aria-label="${parts.map(x=>`${P[x.p]} ${fmtN(x.v)}`).join(", ")}">${parts.filter(x=>x.v).map(x => `<i style="width:${(x.v/total*100).toFixed(1)}%;background:${BAR[x.p]||"var(--tt)"}"></i>`).join("")}</div>`;
