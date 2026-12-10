@@ -199,6 +199,31 @@ a.pill-link{min-height:38px;padding:6px 11px}
   .wdetail{padding:2px 12px 14px}
   .ndetailbody{padding:18px 16px 26px}
 }
+/* ID chip must stay inside the thumbnail column: PT-2026-001 at the old
+   size was wider than the 64px column and, being nowrap, spilled right
+   into the YouTube/Instagram/TikTok pills (Noor, Dec 10). */
+.wcard>*{min-width:0}
+.wthumbcol{min-width:0}
+.wid{margin-top:5px;text-align:center;max-width:100%}
+.wcard .idchip{max-width:100%;box-sizing:border-box;margin-left:0;padding:2px 5px;font-size:9.5px;letter-spacing:.02em;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.pills{min-width:0}
+.pill{max-width:100%;overflow-wrap:anywhere}
+@media (max-width:480px){.wcard .idchip{font-size:9px;padding:2px 4px}}
+/* Spacing pass (Noor screenshot Dec 10): pills were stacked squeezed
+   against the thumbnail with empty space right, ID pill overlapped the
+   Instagram pill. ID is now a full-width strip under the thumbnail,
+   pills are slimmer so two sit side by side, gaps are even. */
+.wcard{gap:14px;padding:14px}
+.wid .idchip{display:block;width:100%;text-align:center;font-size:8.5px;letter-spacing:0;padding:3px 2px;white-space:nowrap}
+.pills{gap:6px;margin-top:9px}
+.pill{font-size:11.5px;padding:4px 9px;min-height:30px}
+a.pill-link{min-height:34px;padding:5px 10px}
+.capprev{margin-top:10px;line-height:1.5}
+.seemore{min-height:36px}
+@media (max-width:480px){
+  .wcard{gap:12px;padding:13px}
+  .wid .idchip{font-size:8.5px}
+}
 
 /* comments */
 .chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
@@ -303,6 +328,9 @@ html.notif-lock,body.notif-lock{overflow:hidden}
 .notif .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#7884AA}
 .notif.sev-warning .dot{background:#D99A16}.notif.sev-error .dot{background:#E5483F}.notif.sev-success .dot{background:#2E9E5B}.notif.sev-info .dot{background:#4A6FD9}
 .notif.unread .ntitle{font-weight:800}
+.notif:not(.unread) .ntitle{font-weight:600}
+.notif:not(.unread) .dot{opacity:.25}
+.notif:not(.unread) .nmsg{color:var(--soft)}
 .notif .nmsg{line-height:1.45;overflow-wrap:anywhere;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
 .ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
@@ -426,8 +454,9 @@ const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="
 // ---------- broadcast announcements (notifications.json — the send sheet) ----------
 // Noor (or, later, the Post HQ server) adds an announcement to
 // notifications.json in the repo; every user's app reads it into the bell.
-// Read/cleared for announcements is per-device only (localStorage), so one
-// user deleting an announcement never affects anyone else. See NOTIFICATIONS.md.
+// Read/cleared for announcements is per-user only (localStorage + the
+// encrypted vault behind that user's password), so one user deleting an
+// announcement never affects anyone else. See NOTIFICATIONS.md.
 let BROADCAST = [];
 async function loadAnnouncements(){
   try {
@@ -446,7 +475,35 @@ async function loadAnnouncements(){
 }
 
 // ---------- notifications (history + read/cleared state in schedule.json) ----------
-const notifIds = k => { try { return JSON.parse(store.get(k) || "[]"); } catch(e){ return []; } };
+// Broadcast read/cleared used to live ONLY in localStorage. On iPhone that
+// is a different store in Safari vs the home-screen app, and clearing
+// history/website data wipes it — so the two announcements came back
+// unread after refresh + sign-in again (Noor, Dec 10). State now lives in
+// three places, union-merged so it can never un-read or resurrect:
+// in-memory (survives blocked storage for the session), localStorage
+// (this browser/app), and the encrypted vault behind the Post HQ
+// password (survives relogin, history clear, and Safari<->home-screen
+// switches; still per-user, never shared with other users).
+const NOTIF_MEM = {phq_notif_read:new Set(), phq_notif_cleared:new Set()};
+const notifIds = k => {
+  let arr = []; try { arr = JSON.parse(store.get(k) || "[]"); } catch(e){}
+  if (!Array.isArray(arr)) arr = [];
+  const out = [...new Set([...arr, ...(NOTIF_MEM[k] || [])])];
+  if (NOTIF_MEM[k]) NOTIF_MEM[k] = new Set(out);
+  return out;
+};
+function setNotifIds(k, ids){
+  const out = [...new Set(ids)].slice(-200);
+  if (NOTIF_MEM[k]) NOTIF_MEM[k] = new Set(out);
+  if (!store.set(k, JSON.stringify(out)))
+    toast("This browser is blocking saved data, so read/cleared may not stick here. Open Post HQ in your normal browser, not private mode.", true);
+  return out;
+}
+let vaultSaveTimer = null;
+function queueVaultSave(){
+  clearTimeout(vaultSaveTimer);
+  vaultSaveTimer = setTimeout(() => { if (typeof saveVault === "function") saveVault(true); }, 700);
+}
 // Read/cleared state is shared (schedule.json) with local fallback, by ID,
 // so refresh/reopen/server re-merge can never resurrect or un-read items.
 const notifReadIds = () => new Set([...notifIds("phq_notif_read"),
@@ -515,12 +572,13 @@ async function syncNotifStateShared(readIds, clearIds){
 // Message text: escape first, then turn line breaks into <br>.
 const notifHtml = t => esc(t).replace(/\r\n|\r|\n/g, "<br>");
 const sevLabel = sev => ({info:"Info", success:"Good news", warning:"Warning", error:"Problem"}[sev] || "Info");
-// Opening a notification marks it read, permanently: local list always,
-// shared schedule.json lists for personal items only (broadcast read state
-// is per-device, so one user never marks it read for everyone else).
+// Opening a notification marks it read, permanently: local list + vault
+// always, shared schedule.json lists for personal items only (broadcast
+// read state is per-user in the vault, so one user never marks it read
+// for everyone else).
 function markNotifRead(id){
   if (notifReadIds().has(id)) return;
-  store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), id])].slice(-200)));
+  setNotifIds("phq_notif_read", [...notifIds("phq_notif_read"), id]); queueVaultSave();
   if (!id.startsWith("bc:")){
     if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), id])].slice(-200);
     syncNotifStateShared([id], []);
@@ -551,10 +609,10 @@ function closeNotifs(){
   unlockNotifScroll();
   document.removeEventListener("keydown", notifKey);
 }
-// Delete one notification for good: local cleared list always, shared
-// schedule.json for personal items (broadcast stays per-device).
+// Delete one notification for good: local cleared list + vault always,
+// shared schedule.json for personal items (broadcast stays per-user).
 function deleteNotif(id){
-  store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), id])].slice(-200)));
+  setNotifIds("phq_notif_cleared", [...notifIds("phq_notif_cleared"), id]); queueVaultSave();
   if (!id.startsWith("bc:")){
     if (SCHED){
       SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), id])].slice(-200);
@@ -622,7 +680,7 @@ function openNotifs(){
         <span class="nhead"><span class="ntitle">${esc(n.title || "Notification")}</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></span>
         <span class="nmsg">${notifHtml(n.message)}</span>
         <span class="ntime" style="display:block">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</span>
-        <span class="nhint" style="display:block">Tap to read</span>
+        <span class="nhint" style="display:block">${read.has(n.id) ? "Read · tap to open" : "Tap to read"}</span>
       </button>
       </div></div>`).join("")
       : `<div class="empty">No notifications yet. Announcements and scheduler warnings will show up here.</div>`}
@@ -641,14 +699,14 @@ function openNotifs(){
   const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
     const ids = list.map(n=>n.id);
     const personal = ids.filter(id => !id.startsWith("bc:"));
-    store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), ...ids])].slice(-200)));
+    setNotifIds("phq_notif_read", [...notifIds("phq_notif_read"), ...ids]); queueVaultSave();
     if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), ...personal])].slice(-200);
     updateBell(); openNotifs(); syncNotifStateShared(personal, []); };
   const cl = $("#notifClear"); if (cl) cl.onclick = () => {
     if (!confirm("Clear notification history?")) return;
     const ids = list.map(n=>n.id);
     const personal = ids.filter(id => !id.startsWith("bc:"));
-    store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), ...ids])].slice(-200)));
+    setNotifIds("phq_notif_cleared", [...notifIds("phq_notif_cleared"), ...ids]); queueVaultSave();
     if (SCHED){
       SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), ...personal])].slice(-200);
       SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => !personal.includes(n.id));
@@ -838,7 +896,7 @@ async function lockBox(obj, password){
 async function saveVault(quiet){
   const token = store.get("phq_token"), repo = repoInfo();
   if (!PASSWORD || !token || !repo) return false;
-  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_tt_refresh:store.get("phq_tt_refresh"), phq_ignored:store.get("phq_ignored")};
+  const keys = {phq_token:token, phq_tt_key:store.get("phq_tt_key"), phq_tt_secret:store.get("phq_tt_secret"), phq_tt_token:store.get("phq_tt_token"), phq_tt_refresh:store.get("phq_tt_refresh"), phq_ignored:store.get("phq_ignored"), phq_notif_read:JSON.stringify(notifIds("phq_notif_read")), phq_notif_cleared:JSON.stringify(notifIds("phq_notif_cleared"))};
   try {
     const text = await lockBox(keys, PASSWORD);
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
@@ -861,8 +919,22 @@ async function loadVault(){
     const r = await fetch("vault.enc?t=" + Date.now(), {cache:"no-store"});
     if (!r.ok){ if (store.get("phq_token")) saveVault(true); return; }
     const keys = await unlockBox(await r.text(), PASSWORD);
-    for (const [k,v] of Object.entries(keys)) if (v && k !== "phq_ignored") store.set(k, v);
+    for (const [k,v] of Object.entries(keys)) if (v && !["phq_ignored","phq_notif_read","phq_notif_cleared"].includes(k)) store.set(k, v);
     if (keys.phq_ignored){ try { const merged = [...new Set([...JSON.parse(store.get("phq_ignored")||"[]"), ...JSON.parse(keys.phq_ignored)])]; store.set("phq_ignored", JSON.stringify(merged.slice(-1000))); } catch(e){} }
+    // Notification read/cleared: union-merge vault + this device, so a
+    // clear/read done in Safari sticks in the home-screen app (and after
+    // history is cleared), and vice versa. Never overwrite, never shrink.
+    let notifGrew = false;
+    for (const k of ["phq_notif_read","phq_notif_cleared"]){
+      let fromVault = []; try { fromVault = JSON.parse(keys[k] || "[]"); } catch(e){}
+      if (!Array.isArray(fromVault)) fromVault = [];
+      const before = notifIds(k);
+      const merged = setNotifIds(k, [...before, ...fromVault]);
+      if (merged.length > fromVault.length) notifGrew = true;
+    }
+    updateBell();
+    if ($("#notifWrap") && !$("#notifDetail")) openNotifs();
+    if (notifGrew && store.get("phq_token")) saveVault(true);
     if (store.get("phq_tt_token") && !TT.user) loadTikTok();
     render();
   } catch(e){}
@@ -1394,12 +1466,12 @@ function viewWeek(){
     // pills link out, See more expands the caption, Edit is inside that,
     // and times live behind the calendar icon at the top-right.
     h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${see ? " open" : ""}">
-      <div>${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
+      <div class="wthumbcol">${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="calbtn" data-cal="${esc(v.id)}" aria-label="Change schedule times for ${esc(v.title)}" onclick="openCalSheet('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
         const es = effStatus(v,p); const warn = s.warning || es === "warning";
-        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted ✓" : es === "scheduled" ? (s.verified ? "scheduled ✓ verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}`;
+        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled · verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}`;
         const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}`;
         const url = pillUrl(v,p,es);
         return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
