@@ -171,6 +171,35 @@ a.pill{text-decoration:none}
 .savestat.ok{color:var(--ok);font-weight:600}
 .savestat.bad{color:var(--signal);font-weight:600}
 
+/* week card redesign (Noor, Dec 10 2026): card tap does not open the
+   editor; caption See more -> Edit; calendar icon top-right for times */
+.wcard{cursor:default}
+.whead{display:flex;align-items:flex-start;gap:8px}
+.whead .title{flex:1;min-width:0}
+.calbtn{flex:none;width:40px;height:40px;margin:-7px -7px 0 0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--soft);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.calbtn svg{width:19px;height:19px}
+.calbtn:active{transform:scale(.94)}
+.capprev{margin-top:7px;overflow-wrap:anywhere}
+.seemore{display:inline-flex;align-items:center;min-height:40px;margin-top:0;padding:6px 4px;background:none;border:0;color:var(--ink);font:600 13.5px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wdetail .fullcap{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14.5px}
+.btn.small{padding:10px 16px;min-height:44px}
+.calrow{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--surface)}
+.calrow .calwhen{font-size:13px;color:var(--soft);margin:6px 0 10px}
+.calrow input[type=datetime-local]{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
+.ndetailfoot .nsave{flex:1;min-height:48px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ndetailfoot .ncancel{flex:1;min-height:48px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* phone-first (Noor): ~390px, no horizontal overflow, easy tap targets */
+.pill{display:inline-flex;align-items:center;min-height:32px;box-sizing:border-box}
+a.pill-link{min-height:38px;padding:6px 11px}
+.wcard .title,.capprev,.wdetail .fullcap{overflow-wrap:anywhere}
+@media (max-width:480px){
+  .wcard{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:11px}
+  .wthumb{width:64px;height:96px}
+  .wdetail{padding:2px 12px 14px}
+  .ndetailbody{padding:18px 16px 26px}
+}
+
 /* comments */
 .chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -341,7 +370,7 @@ const store = {
 };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all", WFILTER = "posted";
-let WEEK_OPEN=null;
+let WEEK_SEE=null, WEEK_EDIT=null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -658,34 +687,112 @@ function fromLocalInput(val){
   return `${val}:00${sign}${String(Math.floor(a/60)).padStart(2,"0")}:${String(a%60).padStart(2,"0")}`;
 }
 const b64utf8 = str => { const bytes = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i+8192)); return btoa(bin); };
-async function saveScheduleEdit(id){
-  const stat = document.getElementById("savestat-" + id);
+// Save one video's change into the master schedule: always merge into the
+// FRESHEST schedule.json on GitHub (retry once on 409), so follower
+// history, notifications and read/cleared lists are never clobbered by a
+// stale local copy. Feedback is honest: failure says NOT saved and the
+// edits stay on screen.
+async function saveScheduleChange(id, mutate, statId, successMsg){
+  const stat = statId ? document.getElementById(statId) : null;
   const say = (msg, ok) => { if (stat){ stat.textContent = msg; stat.className = "savestat " + (ok ? "ok" : "bad"); } toast(msg, !ok); };
-  const v = schedVideos().find(x => x.id === id);
-  if (!v){ say("Could not find " + id + " in the schedule. Nothing was saved.", false); return; }
   const token = store.get("phq_token"), repo = repoInfo();
-  if (!token || !repo){ say("Not saved: no GitHub key on this device. Add it in Settings (Update keys), then save again.", false); return; }
-  v.caption = document.getElementById("cap-" + id).value;
-  v.first_comment = document.getElementById("fc-" + id).value;
-  for (const p of ORDER){
-    const el = document.getElementById(`time-${id}-${p}`);
-    if (el && el.value){ v.platforms[p] = v.platforms[p] || {status:"scheduled",post_id:null,url:null}; v.platforms[p].time = fromLocalInput(el.value); }
-  }
-  SCHED.updated_at = new Date().toISOString();
+  if (!token || !repo){ say("Not saved: no GitHub key on this device. Add it in Settings (Update keys), then save again.", false); return false; }
   say("Saving to the master schedule…", true);
   try {
     const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    let sha;
-    const cur = await gh("/contents/schedule.json");
-    if (cur.ok) sha = (await cur.json()).sha;
-    else if (cur.status !== 404) throw new Error("GitHub said " + cur.status + " reading schedule.json");
-    const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:`Post HQ: update ${id} in master schedule`, content:b64utf8(JSON.stringify(SCHED, null, 2) + "\n"), ...(sha?{sha}:{})})});
-    if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
-    say(`Saved. ${id} is updated in the master schedule — run the scheduling script on your laptop to apply it to YouTube, Meta Business Suite and TikTok.`, true);
-    setTimeout(render, 1200);
-  } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); }
+    for (let attempt = 0; attempt < 2; attempt++){
+      const cur = await gh("/contents/schedule.json");
+      if (!cur.ok) throw new Error("GitHub said " + cur.status + " reading schedule.json");
+      const meta = await cur.json();
+      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
+      const v = (Array.isArray(doc.videos) ? doc.videos : []).find(x => x.id === id);
+      if (!v) throw new Error(id + " is not in the master schedule on GitHub");
+      mutate(v);
+      doc.updated_at = new Date().toISOString();
+      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:`Post HQ: update ${id} in master schedule`, content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
+      if (r.ok){ SCHED = doc; updateBell(); say(successMsg, true); return true; }
+      if (r.status !== 409) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
+    }
+    throw new Error("schedule.json kept changing under us — tap Save again");
+  } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); return false; }
 }
-
+function toggleSee(id){ WEEK_SEE = WEEK_SEE === id ? null : id; if (WEEK_SEE !== id && WEEK_EDIT === id) WEEK_EDIT = null; render(); }
+function startEdit(id){ WEEK_SEE = id; WEEK_EDIT = id; render(); const el = document.getElementById("cap-" + id); if (el) el.focus({preventScroll:true}); }
+function cancelEdit(id){ WEEK_EDIT = null; render(); }
+async function saveCaptionEdit(id){
+  const capEl = document.getElementById("cap-" + id), fcEl = document.getElementById("fc-" + id);
+  if (!capEl || !fcEl) return;
+  const caption = capEl.value, firstComment = fcEl.value;
+  const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
+    "savestat-" + id,
+    `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
+  if (ok){ WEEK_EDIT = null; render(); }
+}
+// Calendar sheet: platform times live behind the calendar icon (top-right
+// of the card), not at the bottom of the caption editor. Full-screen with
+// sticky Back header + sticky Save/Cancel footer, like notifications, so
+// the way out is always on screen.
+function calKey(e){ if (e.key === "Escape") closeCalSheet(); }
+function closeCalSheet(){
+  const el = $("#calSheet"); if (!el) return;
+  const backTo = el.dataset.returnId;
+  el.remove();
+  if (!$("#notifWrap") && !$("#notifDetail")) unlockNotifScroll();
+  document.removeEventListener("keydown", calKey);
+  if (backTo){ const btn = document.querySelector(`.calbtn[data-cal="${CSS.escape(backTo)}"]`); if (btn) btn.focus({preventScroll:true}); }
+}
+function openCalSheet(id){
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
+  const old = $("#calSheet"); if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "ndetailwrap"; wrap.id = "calSheet"; wrap.dataset.returnId = id;
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="Schedule times for ${esc(v.title)}">
+    <div class="ndetailhead">
+      <button type="button" class="nback" id="calBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
+      <span class="dtitle">${esc(v.title)}</span>
+    </div>
+    <div class="ndetailbody">
+      <h2>Schedule times</h2>
+      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>Change a time only if you need to — saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms.</div>
+      ${ORDER.map(p => { const s = (v.platforms||{})[p] || {}; const es = effStatus(v,p);
+        return `<div class="calrow">${pf(p)}
+          <div class="calwhen">${P[p]} ${es === "posted" ? "posted" : es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(fmtDay(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
+          <input id="caltime-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}" aria-label="${P[p]} date and time">
+        </div>`; }).join("")}
+      <div class="savestat" id="calstat-${v.id}"></div>
+    </div>
+    <div class="ndetailfoot">
+      <button type="button" class="ncancel" id="calCancel">Cancel</button>
+      <button type="button" class="nsave" id="calSave">Save times</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", calKey);
+  document.addEventListener("keydown", calKey);
+  $("#calBack").onclick = closeCalSheet;
+  $("#calCancel").onclick = closeCalSheet;
+  $("#calSave").onclick = () => saveCalTimes(id);
+  $("#calBack").focus({preventScroll:true});
+}
+async function saveCalTimes(id){
+  const times = {};
+  for (const p of ORDER){
+    const el = document.getElementById(`caltime-${id}-${p}`);
+    if (el && el.value) times[p] = fromLocalInput(el.value);
+  }
+  if (!Object.keys(times).length){ toast("No times set — pick a date and time first.", true); return; }
+  const ok = await saveScheduleChange(id, v => {
+      v.platforms = v.platforms || {};
+      for (const p of ORDER) if (times[p]){
+        v.platforms[p] = v.platforms[p] || {status:"scheduled", post_id:null, url:null};
+        v.platforms[p].time = times[p];
+      }
+    }, "calstat-" + id,
+    `Saved. ${id} times are updated in the master schedule — run the scheduling script on your laptop to apply them on the platforms.`);
+  if (ok){ closeCalSheet(); render(); }
+}
 
 async function requestSchedule(){
   const token = store.get("phq_token"), repo = repoInfo();
@@ -1202,6 +1309,24 @@ function platformUrl(v, p){
   if (p === "tiktok" && /^\d+$/.test(id)) return "https://www.tiktok.com/@people.tells/video/" + id;
   return "";
 }
+// Pill links: posted pills always link when a URL is known. Scheduled /
+// Library pills link only to a real known URL (stored, live, known-links,
+// YouTube ID, numeric TikTok ID) — never a guessed Instagram URL, since a
+// scheduled post may not have a public link yet.
+function pillUrl(v, p, es){
+  if (es === "posted") return platformUrl(v, p);
+  const s = (v.platforms||{})[p] || {};
+  if (/^https?:\/\//.test(s.url||"")) return s.url;
+  const live = livePer(v)[p];
+  if (live && /^https?:\/\//.test(live.url||"")) return live.url;
+  const known = (KNOWN_VIDEO_LINKS[norm(v.title)]||{})[p];
+  if (known) return known;
+  const id = String(s.youtube_id || s.video_id || s.post_id || "").trim();
+  if (p === "youtube" && /^[A-Za-z0-9_-]{6,}$/.test(id)) return "https://youtube.com/shorts/" + id;
+  if (p === "tiktok" && /^\d+$/.test(id)) return "https://www.tiktok.com/@people.tells/video/" + id;
+  return "";
+}
+const capPreview = cap => { const flat = String(cap||"").replace(/\s+/g," ").trim(); return flat.length > 140 ? flat.slice(0,137).trimEnd() + "…" : flat; };
 function youtubeId(v){
   const s = (v.platforms||{}).youtube || {};
   const direct = String(s.youtube_id || s.video_id || s.post_id || "").trim();
@@ -1225,7 +1350,6 @@ function viewWeek(){
     return `<h1>This week</h1><div class="panel" style="margin-top:14px"><div class="empty">Nothing scheduled yet. Tap Schedule and your laptop will schedule the Library week; the actual scheduled videos will show up here.</div></div>`;
   }
   const tk = todayKey();
-  const nPosted = vids.filter(v => ORDER.every(p => (v.platforms[p]||{}).status === "posted")).length;
   let h = `<h1>This week</h1>` + lastSynced() + warnBanner();
   const secOf = v => ORDER.every(p => effStatus(v,p) === "posted") ? "Posted"
     : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled" : "Queued";
@@ -1234,9 +1358,8 @@ function viewWeek(){
   if (WFILTER === "queued") h += `<div class="btns" style="margin:0 0 12px"><button class="btn" onclick="requestSchedule()">Schedule</button></div>`;
   const ordered = vids.filter(v => secOf(v).toLowerCase() === WFILTER);
   if (!ordered.length) h += `<div class="panel" style="margin-top:14px"><div class="empty">Nothing here right now.</div></div>`;
-  let lastDay = "", section = "";
+  let lastDay = "";
   for (const v of ordered){
-
     const first = schedEarliest(v), dk = first ? dayKey(first) : "";
     if (dk !== lastDay){
       const label = first ? fmtDay(first) : "No date";
@@ -1244,32 +1367,42 @@ function viewWeek(){
       h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
     }
     const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
-    const open = WEEK_OPEN === v.id && !allPosted;
+    const see = WEEK_SEE === v.id;
+    const editing = WEEK_EDIT === v.id && !allPosted;
     const thumb = videoThumb(v);
-    const mainUrl = platformUrl(v, "youtube") || ORDER.map(p => platformUrl(v,p)).find(Boolean) || "";
+    const mainUrl = pillUrl(v, "youtube", effStatus(v,"youtube")) || ORDER.map(p => pillUrl(v,p,effStatus(v,p))).find(Boolean) || "";
     const thumbHtml = thumb
       ? `<div class="wthumb" style="background-image:url('${esc(thumb)}')"></div>`
       : `<div class="wthumb wthumb-empty" aria-hidden="true"><span>${esc((v.title||"?").trim().charAt(0).toUpperCase() || "?")}</span></div>`;
-    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${open ? " open" : ""}" ${allPosted ? "" : `role="button" tabindex="0" aria-expanded="${open}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()}"`}>
+    const cap = v.caption || "";
+    const preview = capPreview(cap);
+    const hasMore = !allPosted || !!v.first_comment || cap.replace(/\s+/g," ").trim().length > 140 || /\n/.test(cap.trim());
+    // Card tap does NOT open the editor (Noor rarely changes the schedule):
+    // pills link out, See more expands the caption, Edit is inside that,
+    // and times live behind the calendar icon at the top-right.
+    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${see ? " open" : ""}">
       <div>${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
-      <div><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>
+      <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="calbtn" data-cal="${esc(v.id)}" aria-label="Change schedule times for ${esc(v.title)}" onclick="openCalSheet('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
         const es = effStatus(v,p); const warn = s.warning || es === "warning";
         const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted ✓" : es === "scheduled" ? (s.verified ? "scheduled ✓ verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}`;
         const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}`;
-        const url = es === "posted" ? platformUrl(v,p) : "";
-        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
-      <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></article>`;
-    if (open) h += `<div class="wdetail">
+        const url = pillUrl(v,p,es);
+        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
+      ${preview ? `<div class="small capprev">${esc(preview)}</div>` : ""}
+      ${hasMore ? `<button type="button" class="seemore" aria-expanded="${see}" onclick="toggleSee('${v.id}')">${see ? "See less" : "See more"}</button>` : ""}</div></article>`;
+    if (see) h += `<div class="wdetail">
       <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
-      <label>Caption</label><textarea id="cap-${v.id}" rows="6">${esc(v.caption || "")}</textarea>
+      ${editing ? `<label>Caption</label><textarea id="cap-${v.id}" rows="6">${esc(cap)}</textarea>
       <label>First comment</label><textarea id="fc-${v.id}" rows="2">${esc(v.first_comment || "")}</textarea>
-      <label>Goes out (${esc(tz())})</label>
-      ${ORDER.map(p => { const s = v.platforms[p] || {}; return `<div class="platrow">${pf(p)}<input id="time-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}"><span class="small">${s.status === "posted" ? (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Posted ✓</a>` : "Posted ✓") : esc(s.status || "scheduled")}</span></div>`; }).join("")}
-      <div class="btns" style="margin-top:14px"><button class="btn" onclick="saveScheduleEdit('${v.id}')">Save to master schedule</button></div>
+      <div class="btns" style="margin-top:14px"><button class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
       <div class="savestat" id="savestat-${v.id}"></div>
-      <div class="small">Videos are pre-scheduled inside YouTube, Meta Business Suite and TikTok by the laptop script, run once before the week starts. Edit here anytime — then run the script on your laptop once to apply the change on the platforms. The laptop does not need to stay on for posts to go live.</div></div>`;
+      <div class="small">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Times are behind the calendar icon on the card.</div>`
+      : `<label>Caption</label><div class="fullcap">${cap ? notifHtml(cap) : "<span class=\"small\">No caption yet.</span>"}</div>
+      ${v.first_comment ? `<label>First comment</label><div class="fullcap">${notifHtml(v.first_comment)}</div>` : ""}
+      ${allPosted ? "" : `<div class="btns" style="margin-top:14px"><button class="btn quiet small" onclick="startEdit('${v.id}')">Edit</button></div>`}`}
+      </div>`;
   }
   return h;
 }
@@ -1563,7 +1696,7 @@ function setC(p){ CFILTER = p; render(); }
 let LAST_CHECK = null, PENDING_RENDER = false;
 function isEditing(){
   const a = document.activeElement;
-  return WEEK_OPEN !== null || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
+  return WEEK_EDIT !== null || !!document.getElementById("calSheet") || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
 }
 document.addEventListener("focusout", () => setTimeout(() => {
   if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); }
