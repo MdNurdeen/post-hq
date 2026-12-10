@@ -3,11 +3,11 @@
 Post HQ holds **one** master schedule: `schedule.json` in this repo
 (online on GitHub — it does not live only on the laptop).
 
-## How posting works (Noor, Dec 9, 2026)
+## How posting works (the owner, Dec 9, 2026)
 
 Videos are **pre-scheduled inside the platforms**: YouTube, Meta
 Business Suite (Instagram/Facebook) and TikTok. The scheduling script
-runs on Noor's laptop **once before the week starts** (e.g. Monday),
+runs on the owner's laptop **once before the week starts** (e.g. Monday),
 schedules the whole week on every platform, and then the laptop can
 stay off — the platforms publish at the scheduled times by themselves.
 The script does **not** run at 7 AM / 7 PM for each post; that would
@@ -15,7 +15,7 @@ be live posting and would need the laptop awake every time.
 
 Editing in Post HQ (caption, first comment, date/time per platform)
 saves straight into this master file from any device. The platforms do
-not change yet at that moment. To apply an edit, Noor runs the
+not change yet at that moment. To apply an edit, the owner runs the
 scheduling script once on the laptop; it compares the master file
 against what it already scheduled on each platform and updates only
 the changed posts (move time, edit caption, or delete + re-schedule
@@ -28,13 +28,13 @@ edits already take effect.
 
 Note: first comments and pins cannot be pre-scheduled on the
 platforms. They still need a step after each post goes live (comment
-sweep / Muse / Noor in the app).
+sweep / Muse / the owner in the app).
 
 ## Weekly intake — the whole process
 
-1. **Make the videos.** Claude builds the week's videos. Noor drops
-   them in the week folder on his laptop:
-   `/Users/noor/Desktop/post-hq/weeks/<week>/` with a `schedule.csv`
+1. **Make the videos.** Claude builds the week's videos. The owner drops
+   them in the week folder on their laptop:
+   `~/Desktop/post-hq/weeks/<week>/` with a `schedule.csv`
    (existing system, verified Dec 9, 2026: Practice Run.command reads
    the newest `weeks/*/` folder; the CSV names the video file, title,
    description, caption and per-platform times). Videos stay on the
@@ -42,8 +42,8 @@ sweep / Muse / Noor in the app).
    only `schedule.json` text goes online).
    Each video is an `.mp4` plus a same-name `.txt` sidecar with its
    title, YouTube title, caption and first comment, and the file name
-   carries its slot, e.g. `2026-12-14_0700_new-wardrobe.mp4` +
-   `2026-12-14_0700_new-wardrobe.txt`. (If a slot is missing from the
+   carries its slot, e.g. `2026-12-14_0700_example-video.mp4` +
+   `2026-12-14_0700_example-video.txt`. (If a slot is missing from the
    name, the script assigns the next free 7 AM / 7 PM slot in order.)
 2. **Run the script once** in the terminal. It scans the folder,
    creates/updates the master entries in `schedule.json` (next
@@ -72,12 +72,12 @@ sweep / Muse / Noor in the app).
   "videos": [
     {
       "id": "PT-2026-008",
-      "slug": "she-begged-him-to-open-up",
-      "title": "She Begged Him to Open Up",
+      "slug": "example-video",
+      "title": "Example title",
       "youtube_title": "Punished for Opening Up: She Begged Him to Talk",
       "caption": "She begged Leo to open up. Then he did.…",
-      "first_comment": "She begged him to open up, then used it against him — seen that one?",
-      "file": "peopletells-batch5-she-begged-him-to-open-up.mp4",
+      "first_comment": "Example title, then used it against him — seen that one?",
+      "file": "example-video.mp4",
       "thumbnail": "data:image/jpeg;base64,…",
       "platforms": {
         "instagram": { "time": "2026-12-09T19:00:00-04:00", "status": "scheduled", "post_id": null, "url": null },
@@ -122,7 +122,7 @@ sweep / Muse / Noor in the app).
 
 ## Contract for the scheduling script (laptop, once a week + after edits)
 
-1. Read `schedule.json` fresh from GitHub before each run (Noor may
+1. Read `schedule.json` fresh from GitHub before each run (the owner may
    have edited it in Post HQ minutes earlier — never cache an old copy).
 2. For every platform entry with `status: "scheduled"`:
    - No `native_id` yet → pre-schedule it on the platform at `time`
@@ -140,9 +140,9 @@ sweep / Muse / Noor in the app).
    record Post HQ uses to match views/comments back to the video.
 5. New videos get the next sequential ID.
 
-## Library section (Noor, Dec 9, 2026)
+## Library section (the owner, Dec 9, 2026)
 
-Post HQ gets a **Library** section (not "dump"): Noor adds a video,
+Post HQ gets a **Library** section (not "dump"): the owner adds a video,
 it gets the next sequential ID, and one sheet row holds everything
 for that ID — video, title, caption, first comment, per-platform
 times, status, and `linked_id` (another video's ID to link/tag, e.g.
