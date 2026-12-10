@@ -1,1 +1,23 @@
-{"announcements":[{"at":"2026-12-10T00:56:00-04:00","audience":"all","category":"update","id":"welcome-2026-12-10","message":"This is your first notification from the sheet. Schedule updates, app news and anything important will land here. Mark it read or delete it — it stays gone.","severity":"success","title":"Welcome to Post HQ notifications"}],"version":1}
+{
+  "announcements": [
+    {
+      "at": "2026-12-10T00:56:00-04:00",
+      "audience": "all",
+      "category": "update",
+      "id": "welcome-2026-12-10",
+      "message": "This is your first notification from the sheet. Schedule updates, app news and anything important will land here. Mark it read or delete it — it stays gone.",
+      "severity": "success",
+      "title": "Welcome to Post HQ notifications"
+    },
+    {
+      "id": "whats-new-2026-12-10",
+      "at": "2026-12-10T01:00:00-04:00",
+      "severity": "info",
+      "category": "update",
+      "title": "What's new in Post HQ",
+      "message": "Post HQ got a few upgrades tonight, and this longer notification is here so you can see exactly how a full announcement looks when you tap it open.\n\nThe bell at the top right is your notification centre. Schedule updates, app news and anything important will land here. Tap any notification to read the whole thing, tap it again to close it, and opening one marks it as read. Mark all read and Clear history are at the top, and both stay done after you refresh.\n\nYour follower numbers are now tappable too. Tap Instagram, YouTube or TikTok on the home screen and a growth graph opens underneath, so you can see if followers went up or down. Use the 24H, 7D, 30D and All buttons to change the time range. History started on December 7, so the longer views will fill in as the days pass.\n\nNumbers update when you tap Refresh. The app no longer refreshes itself in the background, because that was making the screen feel stuck. One tap on Refresh gets the latest followers, views and comments.\n\nScheduling works the same as before: your videos are pre-scheduled inside Instagram, Facebook, YouTube and TikTok for the week, so they post on time even when your laptop is off. Check the Week tab to see what is posted, what is scheduled, and what is still in the Library waiting.\n\nThat is everything for now. If a notification ever looks wrong, or a number does not move after Refresh, tell Muse and it will be checked.",
+      "audience": "all"
+    }
+  ],
+  "version": 1
+}

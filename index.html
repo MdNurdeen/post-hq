@@ -239,11 +239,25 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .notifpanel h2{margin:0;font:700 19px var(--display)}
 .notifhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .notifhead .sp{flex:1}
-.notif{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.notif{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.notif .ntap{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0;margin:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:48px}
+.notif .nhead{display:flex;align-items:flex-start;gap:8px}
+.notif .nhead .ntitle{flex:1;min-width:0}
+.notif .chev{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--soft);transition:transform .18s ease}
+.notif .chev svg{width:16px;height:16px}
+.notif.open .chev{transform:rotate(180deg)}
+.notif .ntitle{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.notif .nhint{font-size:12px;color:var(--soft);margin-top:3px}
+.notif.open .nhint{display:none}
+.notif .ndetail{display:none;padding:2px 0 8px}
+.notif.open .ndetail{display:block}
+.notif .nmeta{font-size:12.5px;color:var(--soft);margin-top:8px;line-height:1.5}
+.notif .nlink{display:inline-block;margin-top:10px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none}
 .notif .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#7884AA}
 .notif.sev-warning .dot{background:#D99A16}.notif.sev-error .dot{background:#E5483F}.notif.sev-success .dot{background:#2E9E5B}.notif.sev-info .dot{background:#4A6FD9}
-.notif.unread .nmsg{font-weight:600}
-.notif .nmsg{line-height:1.4;overflow-wrap:anywhere}
+.notif.unread .ntitle{font-weight:800}
+.notif .nmsg{line-height:1.45;overflow-wrap:anywhere;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.notif.open .nmsg{-webkit-line-clamp:unset;display:block;overflow:visible}
 .notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
 .notif .ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
 </style>
@@ -379,7 +393,12 @@ function notifications(){
   const out = [], seen = new Set();
   const add = n => { if (!n || !n.message) return; const id = n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message;
     if (seen.has(id)) return; seen.add(id);
-    out.push({id, at:n.at||null, severity:n.severity||"warning", message:n.message, title:n.title||"", platform:n.platform||""}); };
+    let body = String(n.message);
+    if (n.title && body.startsWith(n.title + " — ")) body = body.slice(n.title.length + 3);
+    out.push({id, at:n.at||null, severity:["info","success","warning","error"].includes(n.severity) ? n.severity : "warning",
+      message:body, title:n.title||"", platform:n.platform||"",
+      category:(typeof n.category === "string" ? n.category.trim().slice(0,24) : ""),
+      link:(typeof n.link === "string" && /^https?:\/\//.test(n.link)) ? n.link : ""}); };
   if (SCHED && Array.isArray(SCHED.notifications)) SCHED.notifications.forEach(add);
   // Broadcast announcements merge in, newest first with everything else.
   // IDs are prefixed so they can never collide with personal notifications.
@@ -390,7 +409,7 @@ function notifications(){
       title:a.title||"", platform:"",
       category:(typeof a.category === "string" ? a.category.trim().slice(0,24) : ""),
       link:(typeof a.link === "string" && /^https?:\/\//.test(a.link)) ? a.link : "",
-      message:(a.title ? a.title + " — " : "") + a.message}); });
+      message:a.message}); });
   // Active warnings also show here even if an older script wrote no history.
   schedWarnings().forEach(w => add({id:"warn|"+w.id+"|"+w.platform+"|"+w.warning, at:(SCHED&&SCHED.updated_at)||null,
     severity:"warning", title:w.title, platform:w.platform, message:w.title + " — " + w.warning}));
@@ -431,6 +450,21 @@ async function syncNotifStateShared(readIds, clearIds){
     }
   } catch(e){}
 }
+// Message text: escape first, then turn line breaks into <br>.
+const notifHtml = t => esc(t).replace(/\r\n|\r|\n/g, "<br>");
+const sevLabel = sev => ({info:"Info", success:"Good news", warning:"Warning", error:"Problem"}[sev] || "Info");
+// Opening a notification marks it read, permanently: local list always,
+// shared schedule.json lists for personal items only (broadcast read state
+// is per-device, so one user never marks it read for everyone else).
+function markNotifRead(id){
+  if (notifReadIds().has(id)) return;
+  store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), id])].slice(-200)));
+  if (!id.startsWith("bc:")){
+    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), id])].slice(-200);
+    syncNotifStateShared([id], []);
+  }
+  updateBell();
+}
 function closeNotifs(){ const el = $("#notifWrap"); if (el) el.remove(); }
 function openNotifs(){
   closeNotifs();
@@ -443,13 +477,39 @@ function openNotifs(){
     ${list.length ? `<button class="linkbtn" id="notifReadAll">Mark all read</button>
     <button class="linkbtn" id="notifClear">Clear history</button>` : ""}
     <button class="linkbtn" id="notifClose">Close</button></div>
-    ${list.length ? list.map(n => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}">
-      <span class="dot"></span><div>${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}<div class="nmsg">${esc(n.message)}</div>
-      <div class="ntime">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
-      ${n.link ? `<div class="ntime"><a href="${esc(n.link)}" target="_blank" rel="noopener">Open</a></div>` : ""}</div></div>`).join("")
+    ${list.length ? list.map((n,i) => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}" data-nid="${esc(n.id)}">
+      <span class="dot"></span><div>
+      <button type="button" class="ntap" aria-expanded="false" aria-controls="ndetail-${i}">
+        ${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}
+        <span class="nhead"><span class="ntitle">${esc(n.title || "Notification")}</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></span>
+        <span class="nmsg">${notifHtml(n.message)}</span>
+        <span class="ntime" style="display:block">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</span>
+        <span class="nhint" style="display:block">Tap to read</span>
+      </button>
+      <div class="ndetail" id="ndetail-${i}">
+        <div class="nmeta">${n.category ? esc(n.category) + " · " : ""}${esc(sevLabel(n.severity))}${n.platform && P[n.platform] ? " · " + esc(P[n.platform]) : ""}${n.at ? "<br>" + esc(longDate(n.at)) + ", " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
+        ${n.link ? `<a class="nlink" href="${esc(n.link)}" target="_blank" rel="noopener">Open link</a>` : ""}
+      </div></div></div>`).join("")
       : `<div class="empty">No notifications yet. Announcements and scheduler warnings will show up here.</div>`}
   </div>`;
   document.body.appendChild(wrap);
+  // Accordion: tap a notification to expand it in place (one open at a
+  // time), tap again to collapse. Opening marks it read.
+  wrap.querySelectorAll(".notif .ntap").forEach(btn => {
+    btn.onclick = () => {
+      const row = btn.closest(".notif"), wasOpen = row.classList.contains("open");
+      wrap.querySelectorAll(".notif.open").forEach(r => {
+        r.classList.remove("open");
+        const b = r.querySelector(".ntap"); if (b) b.setAttribute("aria-expanded", "false");
+      });
+      if (!wasOpen){
+        row.classList.add("open");
+        btn.setAttribute("aria-expanded", "true");
+        row.classList.remove("unread");
+        markNotifRead(row.dataset.nid);
+      }
+    };
+  });
   wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
   $("#notifClose").onclick = closeNotifs;
   const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
