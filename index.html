@@ -215,8 +215,11 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 
 /* follower growth graph (tap a follower card) */
 .trio > button{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative}
-.trio > button .chev{position:absolute;top:8px;right:10px;color:var(--faint);font-size:13px;transition:transform .2s}
-.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.trio > button .graphcue{display:flex;align-items:center;gap:7px;margin-top:10px;color:var(--ink);font-size:13px;font-weight:700;line-height:1}
+.trio > button .chev{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--pc) 18%,var(--surface));border:1px solid color-mix(in srgb,var(--pc) 45%,var(--line));color:var(--ink);box-shadow:0 1px 3px rgba(24,32,58,.14);transition:transform .2s ease,background .2s ease}
+.trio > button .chev svg{width:18px;height:18px;display:block}
+.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg);background:color-mix(in srgb,var(--pc) 30%,var(--surface))}
+@media (prefers-reduced-motion: reduce){.trio > button .chev{transition:none}}
 .trio > button[aria-expanded="true"]{outline:2px solid var(--pc);outline-offset:-2px}
 .fgraph{margin-top:8px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--pc) 7%,var(--surface));border:1px solid var(--line)}
 .fgraph.t-youtube{--pc:var(--yt)} .fgraph.t-instagram{--pc:var(--ig)} .fgraph.t-tiktok{--pc:var(--tt)}
@@ -1054,7 +1057,7 @@ function viewToday(){
     ? TT.videos.filter(x => x.create_time && new Date(x.create_time*1000).toISOString() >= weekAgo).reduce((n,x) => n + (x.view_count||0), 0)
     : ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
   h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
-      return `<button type="button" class="t-${p}" aria-expanded="${FGRAPH===p}" aria-label="${P[p]} follower growth graph" onclick="toggleFGraph('${p}')"><span class="chev" aria-hidden="true">▾</span>${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}</button>`; }).join("")}</div>`;
+      return `<button type="button" class="t-${p}" aria-expanded="${FGRAPH===p}" aria-label="${P[p]} follower growth graph" onclick="toggleFGraph('${p}')">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}<span class="graphcue" aria-hidden="true"><span>Graph</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></span></span></button>`; }).join("")}</div>`;
   if (FGRAPH) h += followerGraph(FGRAPH);
   const total7 = recent.reduce((n,x) => n + x.v, 0);
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
