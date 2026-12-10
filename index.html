@@ -79,7 +79,11 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot .t{position:absolute;left:-76px;top:9px;width:56px;text-align:right;font:700 15px/1.2 var(--display);font-variant-numeric:tabular-nums}
 .slot .t small{display:block;font:500 11px var(--body);color:var(--faint)}
 .slot::before{content:"";position:absolute;left:-18px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
-.slot.next::before{border-color:var(--ink);background:var(--surface)}
+/* Today dot: green as it was before the pill-colour change (Noor, Dec 10
+   2026) — scheduled/posted groups green, never bright yellow; next-up
+   keeps its ink ring around the green fill; problem stays red */
+.slot.scheduled::before,.slot.posted::before{background:var(--ok);border-color:var(--ok)}
+.slot.next::before{border-color:var(--ink);background:var(--ok)}
 .slot.problem::before{background:var(--signal);border-color:var(--signal)}
 .slot .title{font-weight:600;line-height:1.3}
 .slot .row{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:3px}
