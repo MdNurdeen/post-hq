@@ -65,9 +65,16 @@ h1{font:800 34px/1 var(--display);letter-spacing:-.025em;margin:0}
 /* Today date masthead (Noor, Dec 10 2026): designer stack, never an
    awkward wrap — letterspaced uppercase weekday eyebrow with a short
    signal-red rule, over a large month + lighter day number. */
-.dateline{margin-top:2px}
+/* One optical left grid (Noor, Dec 10 2026): the big month letter's
+   glyph side-bearing insets its ink ~2px, so rule + sub-line sit at
+   2px to line up with the D. Faint signal glow fills the empty right
+   side — calm, no layout shift, both colour schemes. */
+.dateline{margin-top:2px;position:relative;isolation:isolate}
+.dateline::after{content:"";position:absolute;z-index:-1;right:-16px;top:-46px;width:240px;height:170px;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--signal) 13%,transparent),transparent 72%)}
+@media (prefers-color-scheme:dark){.dateline::after{background:radial-gradient(closest-side,color-mix(in srgb,var(--signal) 20%,transparent),transparent 72%)}}
 .dateline .dow{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--soft)}
-.dateline .dow::before{content:"";width:24px;height:2px;border-radius:2px;background:var(--signal);flex:none}
+.dateline .dow::before{content:"";width:24px;height:2px;margin-left:2px;border-radius:2px;background:var(--signal);flex:none}
+.sub.dsub{margin:10px 0 0 2px}
 .dateline .dmy{display:block;margin-top:9px;font:800 40px/1.02 var(--display);letter-spacing:-.03em;white-space:nowrap}
 .dateline .dnum{font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums}
 h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
@@ -1620,7 +1627,7 @@ function viewToday(){
   if (groups.length){
     const allSlots = groups.flatMap(g => g.slots);
     const posted = allSlots.filter(s => s.status === "posted").length;
-    h += `<div class="sub">${posted} of ${allSlots.length} posts out today</div><div class="rundown">`;
+    h += `<div class="sub dsub">${posted} of ${allSlots.length} posts out today</div><div class="rundown">`;
     let nowDrawn = false, nextMarked = false;
     for (const g of groups){
       if (!nowDrawn && Date.parse(g.time) > Date.parse(now)){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
@@ -1634,7 +1641,7 @@ function viewToday(){
     if (!nowDrawn) h += `<div class="now"><span>Now</span></div>`;
     h += `</div>`;
   } else {
-    h += `<div class="sub">Nothing goes out today.</div>`;
+    h += `<div class="sub dsub">Nothing goes out today.</div>`;
   }
   if (nextOne && dayKey(nextOne.time) !== tk){
     const same = all.filter(s => s.title === nextOne.title && Date.parse(s.time) > Date.parse(now));
