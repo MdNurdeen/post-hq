@@ -275,6 +275,7 @@ a.pill{text-decoration:none}
 .calrow .calwhen{font-size:13px;color:var(--soft);margin:6px 0 10px}
 .calrow input[type=datetime-local]{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
 .ndetailfoot .nsave{flex:1;min-height:48px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ndetailfoot .nsave[hidden]{display:none}
 .ndetailfoot .ncancel{flex:1;min-height:48px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 /* phone-first (Noor): ~390px, no horizontal overflow, easy tap targets */
@@ -1268,7 +1269,7 @@ function openCalSheet(id, focusPlatform){
     </div>
     <div class="ndetailfoot">
       <button type="button" class="ncancel" id="calCancel">Cancel</button>
-      <button type="button" class="nsave" id="calSave">${single ? "Save " + esc(singleLabel) + " time" : "Save times"}</button>
+      <button type="button" class="nsave" id="calSave" hidden disabled>Save changes</button>
     </div>
   </div>`;
   document.body.appendChild(wrap);
@@ -1278,6 +1279,18 @@ function openCalSheet(id, focusPlatform){
   $("#calBack").onclick = closeCalSheet;
   $("#calCancel").onclick = closeCalSheet;
   $("#calSave").onclick = () => saveCalTimes(id, single);
+  // Save changes appears only after a date/time actually changes
+  // (Noor, Dec 10): hidden before, and hidden again if reverted.
+  const calInputs = shown.map(p => document.getElementById(`caltime-${id}-${p}`)).filter(Boolean);
+  const calOriginal = calInputs.map(el => el.value);
+  const syncCalSave = () => {
+    const changed = calInputs.some((el, i) => el.value !== calOriginal[i]);
+    const btn = $("#calSave");
+    btn.hidden = !changed;
+    btn.disabled = !changed;
+  };
+  calInputs.forEach(el => { el.addEventListener("input", syncCalSave); el.addEventListener("change", syncCalSave); });
+  syncCalSave();
   if (focusP && SCHED_ORDER.includes(focusP)){
     const input = document.getElementById(`caltime-${id}-${focusP}`);
     const row = document.getElementById(`calrow-${id}-${focusP}`);
