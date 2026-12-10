@@ -227,6 +227,8 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .fgraph svg{width:100%;height:auto;display:block;margin-top:8px}
 .fgraph .axis{font-size:11px;fill:var(--faint)}
 .fgraph .fnote{font-size:13px;color:var(--soft);margin-top:6px}
+.fgraph .chips{margin:10px 0 2px}
+.fgraph .chip{padding:11px 4px;font-size:14px;min-height:44px}
 
 /* notifications */
 .bell{position:relative;width:42px;height:42px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
@@ -817,49 +819,85 @@ async function fhSyncShared(){
   } catch(e){} finally { FH_SYNCING = false; }
 }
 function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(); }
-function fhDelta(pts, ms, label){
-  if (pts.length < 2) return "";
-  const latest = pts[pts.length-1], cutoff = Date.parse(latest.at) - ms;
-  let base = null;
+// Time ranges for the graph (Noor, Dec 10 2026). Default 7D; the choice is
+// remembered on this device. Ranges anchor to the latest recorded point,
+// so a stale count still shows its last 24h/7d of data instead of blank.
+const FRANGES = [["24h","24H",864e5,"in 24 hours"],["7d","7D",7*864e5,"in 7 days"],["30d","30D",30*864e5,"in 30 days"],["all","All",Infinity,"all time"]];
+let FRANGE = FRANGES.some(r => r[0] === store.get("phq_fgraph_range")) ? store.get("phq_fgraph_range") : "7d";
+function setFRange(r){ if (!FRANGES.some(x => x[0] === r)) return; FRANGE = r; store.set("phq_fgraph_range", r); render(); }
+function fhRange(pts){
+  const [, , ms, label] = FRANGES.find(r => r[0] === FRANGE) || FRANGES[1];
+  const end = pts.length ? Date.parse(pts[pts.length-1].at) : Date.now();
+  const cutoff = ms === Infinity ? -Infinity : end - ms;
+  let base = null; // last point at/before the cutoff = count when range began
   for (const pt of pts) if (Date.parse(pt.at) <= cutoff) base = pt;
-  const since = base ? label : "since " + new Date(pts[0].at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
-  if (!base) base = pts[0];
+  const inRange = pts.filter(pt => Date.parse(pt.at) > cutoff);
+  // Draw from the baseline (clamped to the left edge) so the line enters
+  // the range instead of starting mid-air.
+  const draw = base && inRange.length ? [base, ...inRange] : (inRange.length ? inRange : pts.slice(-1));
+  const fmtD = at => new Date(at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
+  // Delta is only "in 7 days" when history actually covers the range;
+  // shorter history says so honestly ("since Dec 7").
+  const covered = !!base && cutoff - Date.parse(base.at) <= ms;
+  const deltaLabel = FRANGE === "all" ? (pts.length ? "since " + fmtD(pts[0].at) : label)
+    : covered ? label : "since " + fmtD((base || pts[0]).at);
+  return {ms, cutoff, end, base, inRange, draw, deltaLabel, fmtD};
+}
+function fhDelta(pts, range){
+  if (pts.length < 2) return "";
+  const latest = pts[pts.length-1];
+  const base = range.base || range.inRange[0] || pts[0];
+  if (base === latest) return `<span class="delta flat">0 ${range.deltaLabel}</span>`;
   const d = latest.count - base.count;
   const cls = d > 0 ? "up" : d < 0 ? "down" : "flat";
   const sign = d > 0 ? "+" : "";
-  return `<span class="delta ${cls}">${sign}${d} ${since}</span>`;
+  return `<span class="delta ${cls}">${sign}${d} ${range.deltaLabel}</span>`;
 }
 function followerGraph(p){
   const pts = followerHistory(p);
   const cur = currentFollowers(p);
   const latest = cur != null ? cur : (pts.length ? pts[pts.length-1].count : null);
+  const range = fhRange(pts);
+  const pills = `<div class="chips" role="group" aria-label="Graph time range">${FRANGES.map(([k,l]) =>
+    `<button type="button" class="chip" aria-pressed="${FRANGE===k}" onclick="setFRange('${k}')">${l}</button>`).join("")}</div>`;
   let h = `<div class="fgraph t-${p}" role="region" aria-label="${P[p]} follower growth">
     <div class="fhead">${pf(p)}<span class="num">${latest == null ? "–" : fmtN(latest)}</span><span class="small">followers</span>
-    ${fhDelta(pts, 864e5, "in 24h")}${fhDelta(pts, 7*864e5, "this week")}</div>`;
+    ${fhDelta(pts, range)}</div>${pills}`;
   if (pts.length < 2){
     h += `<div class="fnote">History starts today — the graph grows as the numbers update.</div></div>`;
     return h;
   }
+  const draw = range.draw;
+  if (draw.length < 2){
+    h += `<div class="fnote">Only one reading in this range so far — try 7D or All, or check back after the next refresh.</div></div>`;
+    return h;
+  }
   const W = 320, H = 140, padL = 34, padR = 10, padT = 12, padB = 22;
-  const t0 = Date.parse(pts[0].at), t1 = Math.max(Date.parse(pts[pts.length-1].at), t0 + 3600e3);
-  let lo = Math.min(...pts.map(x => x.count)), hi = Math.max(...pts.map(x => x.count));
+  const t1 = range.end;
+  const t0 = range.cutoff === -Infinity ? Date.parse(draw[0].at) : range.cutoff;
+  const span = Math.max(t1 - t0, 3600e3);
+  let lo = Math.min(...draw.map(x => x.count)), hi = Math.max(...draw.map(x => x.count));
+  const rawLo = lo, rawHi = hi;
   if (hi === lo){ hi += 1; lo = Math.max(0, lo - 1); }
   const pad = (hi - lo) * 0.15; hi += pad; lo = Math.max(0, lo - pad);
-  const X = at => padL + (Date.parse(at) - t0) / (t1 - t0) * (W - padL - padR);
+  const X = at => padL + Math.min(1, Math.max(0, (Date.parse(at) - t0) / span)) * (W - padL - padR);
   const Y = c => padT + (1 - (c - lo) / (hi - lo)) * (H - padT - padB);
-  const line = pts.map(pt => `${X(pt.at).toFixed(1)},${Y(pt.count).toFixed(1)}`).join(" ");
+  const line = draw.map(pt => `${X(pt.at).toFixed(1)},${Y(pt.count).toFixed(1)}`).join(" ");
   const area = `${padL},${H-padB} ${line} ${(W-padR).toFixed(1)},${H-padB}`;
-  const fmtD = at => new Date(at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
-  h += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${P[p]} followers from ${pts[0].count} to ${pts[pts.length-1].count}">
+  const fmtD = range.fmtD;
+  const axisStart = FRANGE === "24h" ? fmtTime(new Date(t0).toISOString()) : fmtD(new Date(t0).toISOString());
+  const axisEnd = FRANGE === "24h" ? fmtTime(new Date(t1).toISOString()) : fmtD(new Date(t1).toISOString());
+  const base = range.base || range.inRange[0] || pts[0];
+  h += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${P[p]} followers from ${base.count} to ${pts[pts.length-1].count} ${range.deltaLabel}">
     <polygon points="${area}" fill="var(--pc)" opacity="0.14"/>
     <polyline points="${line}" fill="none" stroke="var(--pc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map(pt => `<circle cx="${X(pt.at).toFixed(1)}" cy="${Y(pt.count).toFixed(1)}" r="3.5" fill="var(--pc)"><title>${fmtD(pt.at)} ${fmtTime(pt.at)} — ${pt.count} followers</title></circle>`).join("")}
-    <text class="axis" x="${padL-4}" y="${Y(pts.reduce((m,x)=>Math.max(m,x.count),0))+3}" text-anchor="end">${fmtN(Math.max(...pts.map(x=>x.count)))}</text>
-    <text class="axis" x="${padL-4}" y="${Y(pts.reduce((m,x)=>Math.min(m,x.count),Infinity))+3}" text-anchor="end">${fmtN(Math.min(...pts.map(x=>x.count)))}</text>
-    <text class="axis" x="${padL}" y="${H-6}">${fmtD(pts[0].at)}</text>
-    <text class="axis" x="${W-padR}" y="${H-6}" text-anchor="end">${fmtD(pts[pts.length-1].at)}</text>
+    ${draw.map(pt => `<circle cx="${X(pt.at).toFixed(1)}" cy="${Y(pt.count).toFixed(1)}" r="3.5" fill="var(--pc)"><title>${fmtD(pt.at)} ${fmtTime(pt.at)} — ${pt.count} followers</title></circle>`).join("")}
+    <text class="axis" x="${padL-4}" y="${Y(rawHi)+3}" text-anchor="end">${fmtN(rawHi)}</text>
+    <text class="axis" x="${padL-4}" y="${Y(rawLo)+3}" text-anchor="end">${fmtN(rawLo)}</text>
+    <text class="axis" x="${padL}" y="${H-6}">${axisStart}</text>
+    <text class="axis" x="${W-padR}" y="${H-6}" text-anchor="end">${axisEnd}</text>
   </svg>
-  <div class="fnote">${pts[0].count} → ${pts[pts.length-1].count} followers since ${fmtD(pts[0].at)}. Tap a dot for its date and count.</div></div>`;
+  <div class="fnote">${base.count} → ${pts[pts.length-1].count} followers ${range.deltaLabel}. Tap a dot for its date and count.</div></div>`;
   return h;
 }
 
