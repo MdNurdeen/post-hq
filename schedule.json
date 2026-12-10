@@ -3,5 +3,99 @@
   "timezone": "America/Halifax",
   "updated_at": "2026-12-10T18:12:33.024Z",
   "encrypted": true,
-  "note": "Master schedule is encrypted in schedule.enc. Open Post HQ with the password to see it."
+  "note": "Master schedule is encrypted in schedule.enc. Open Post HQ with the password to see it.",
+  "follower_history": {
+    "youtube": [
+      {
+        "at": "2026-12-07T16:00:00.000Z",
+        "count": 50
+      },
+      {
+        "at": "2026-12-08T12:00:00.000Z",
+        "count": 50
+      },
+      {
+        "at": "2026-12-09T16:00:00.000Z",
+        "count": 51
+      },
+      {
+        "at": "2026-12-10T15:05:34.176Z",
+        "count": 52
+      },
+      {
+        "at": "2026-12-10T21:51:56.760Z",
+        "count": 52
+      }
+    ],
+    "tiktok": [
+      {
+        "at": "2026-12-07T16:00:00.000Z",
+        "count": 31
+      },
+      {
+        "at": "2026-12-08T12:00:00.000Z",
+        "count": 33
+      },
+      {
+        "at": "2026-12-09T16:00:00.000Z",
+        "count": 34
+      },
+      {
+        "at": "2026-12-10T04:46:24.298Z",
+        "count": 36
+      },
+      {
+        "at": "2026-12-10T04:50:45.482Z",
+        "count": 36
+      },
+      {
+        "at": "2026-12-10T05:51:55.899Z",
+        "count": 36
+      },
+      {
+        "at": "2026-12-10T13:31:20.282Z",
+        "count": 36
+      },
+      {
+        "at": "2026-12-10T14:06:06.532Z",
+        "count": 36
+      },
+      {
+        "at": "2026-12-10T15:05:37.522Z",
+        "count": 37
+      }
+    ],
+    "instagram": [
+      {
+        "at": "2026-12-07T16:00:00.000Z",
+        "count": 821
+      },
+      {
+        "at": "2026-12-08T12:00:00.000Z",
+        "count": 845
+      },
+      {
+        "at": "2026-12-09T16:00:00.000Z",
+        "count": 874
+      },
+      {
+        "at": "2026-12-10T15:05:34.176Z",
+        "count": 919
+      },
+      {
+        "at": "2026-12-10T21:51:56.760Z",
+        "count": 934
+      }
+    ],
+    "facebook": [
+      {
+        "at": "2026-12-10T14:37:00.000Z",
+        "count": 103
+      },
+      {
+        "at": "2026-12-10T21:51:56.760Z",
+        "count": 103
+      }
+    ]
+  }
 }
