@@ -144,7 +144,21 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .attention b{color:var(--signal)}
 .attention p{margin:6px 0 0;font-size:14px}
 .empty{color:var(--soft);padding:6px 0}
-.trio{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+/* 4 cards must fit phone width (Noor, Dec 10 2026): minmax(0,1fr) stops
+   the nowrap platform name forcing columns wider than the screen. */
+.trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:100%}
+.trio > *{min-width:0;overflow:hidden}
+.trio .pf{max-width:100%;min-width:0;font-size:12px;gap:4px}
+.trio .pf .plogo{width:14px;height:14px}
+@media (max-width:480px){
+  .trio{gap:6px}
+  .trio > button{padding:10px 7px 9px;border-radius:14px}
+  .trio .pf{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:11px;line-height:1.2}
+  .trio .num{font-size:19px}
+  .trio .off{font-size:11px;line-height:1.3;overflow-wrap:anywhere}
+  .trio > button .numrow{gap:2px;min-height:26px}
+  .trio > button .chev svg{width:12px;height:12px}
+}
 .trio > div{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface))}
 
 .trio .t-youtube{--pc:var(--yt);--brand:#FF0000} .trio .t-instagram{--pc:var(--ig);--brand:#D62976} .trio .t-tiktok{--pc:var(--tt);--brand:#25F4EE} .trio .t-facebook{--pc:var(--fb);--brand:#1877F2}
@@ -381,8 +395,8 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 /* follower growth graph (tap a follower card) */
 /* Very light coloured outline around follower cards (Noor, Dec 10 2026):
    faint brand tint at rest, full brand colour when its graph is open. */
-.trio > button{padding:12px 10px 11px;border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative;transition:border-color .2s ease,box-shadow .2s ease}
-.trio > button .numrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;min-height:31px}
+.trio > button{min-width:0;overflow:hidden;padding:12px 10px 11px;border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative;transition:border-color .2s ease,box-shadow .2s ease}
+.trio > button .numrow{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;min-height:31px}
 .trio > button .numrow .num{margin-top:0}
 .trio > button .numrow .off{margin-top:0}
 .trio > button .chev{flex:none;display:grid;place-items:center;color:var(--faint);transition:transform .2s ease}
@@ -1585,6 +1599,15 @@ function slotRow(s, cls){
     <div class="row">${link}</div></div>`;
 }
 
+// Post counts include Facebook: it goes out via the Meta/Instagram share,
+// so a group with an Instagram slot but no Facebook slot of its own still
+// counts one Facebook post, mirroring the Instagram status. Counting only —
+// slots/timeline and SCHED_ORDER status logic are unchanged.
+function countSlots(g){
+  const ig = g.slots.find(s => s.platform === "instagram");
+  return ig && !g.slots.some(s => s.platform === "facebook")
+    ? [...g.slots, {platform:"facebook", status:ig.status}] : g.slots;
+}
 function groupRow(g, cls){
   const [hm, ap] = fmtTime(g.time).split(" ");
   const pills = ORDER.map(p => {
@@ -1595,9 +1618,10 @@ function groupRow(g, cls){
     const url = s.platform === p ? s.url : "";
     return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${pf(p)}</a>` : pf(p);
   }).join("");
-  const nPosted = g.slots.filter(s => s.status === "posted").length;
-  const state = nPosted === g.slots.length ? "Posted" : (nPosted ? nPosted + " of " + g.slots.length + " posted" : "Scheduled");
-  const stCls = nPosted === g.slots.length ? "s-posted" : "s-scheduled";
+  const counted = countSlots(g);
+  const nPosted = counted.filter(s => s.status === "posted").length;
+  const state = nPosted === counted.length ? "Posted" : (nPosted ? nPosted + " of " + counted.length + " posted" : "Scheduled");
+  const stCls = nPosted === counted.length ? "s-posted" : "s-scheduled";
   return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
     <div class="titlerow"><span class="title">${esc(g.title)}</span><span class="state ${stCls}">${state}</span></div>
     <div class="row">${pills}</div></div>`;
@@ -1643,7 +1667,7 @@ function viewToday(){
   }
   groups.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
   if (groups.length){
-    const allSlots = groups.flatMap(g => g.slots);
+    const allSlots = groups.flatMap(countSlots);
     const posted = allSlots.filter(s => s.status === "posted").length;
     h += `<div class="sub dsub">${posted} of ${allSlots.length} posts out today</div><div class="rundown">`;
     let nowDrawn = false, nextMarked = false;
@@ -1956,19 +1980,25 @@ function viewComments(){
 
 function viewSettings(){
   const repo = repoInfo(), tok = store.get("phq_token") || "", b = brand();
-  const tokInfo = tok ? `Saved key: ${esc(tok.slice(0,15))}…${esc(tok.slice(-4))}, ${tok.length} characters${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
+  // Keys are never shown raw in Settings (Noor, Dec 10 2026): masked
+  // dots + last 4 only, so a screenshot/screen-share can't leak them.
+  const maskKey = v => v ? "••••••••" + esc(String(v).slice(-4)) : "";
+  const tokInfo = tok ? `Saved key: ${maskKey(tok)}${tok.startsWith("github_pat_") ? "" : ". It should start with github_pat_"}${tok.length < 80 ? ". It looks too short" : ""}.` : "No key saved yet.";
   return `<h1>Settings</h1>
   <h2>Accounts</h2><div class="panel">${ORDER.map(p => { const d = b.platforms[p]||{};
     return `<div class="wk" ${p==="youtube"?'style="border-top:0;padding-top:0"':""}><div class="row" style="margin:0;justify-content:space-between">${pf(p)}<span class="small">${d.ok ? esc(d.account?.name||"Connected") : (p==="tiktok" && TT.user) ? esc(TT.user.display_name||"Connected") : esc((d.error||"Not connected").replace(/\s*\(.*\)$/,""))}</span></div></div>`; }).join("")}</div>
   ${tok && !SHOW_KEYS ? `` : `<h2>Refresh button</h2><div class="panel">
     <div class="small">Paste your GitHub key once. It locks behind your Post HQ password, so you never paste it again on any device.</div>
-    <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="text" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></div>
+    <div class="small">${tokInfo}</div>
+    <div class="field"><label for="tokIn">GitHub key</label><input id="tokIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_token')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${tok ? "Saved — paste to replace" : "github_pat_…"}"></div>
     <div class="btns"><button class="btn" onclick="saveTok()">Save key</button></div>
   </div>`}
   ${TT.user && !SHOW_KEYS ? `` : `<h2>TikTok connection</h2><div class="panel">
     <div class="small">Paste the TikTok client key and client secret once, then tap Connect. They lock behind your Post HQ password, so you never paste them again on any device.</div>
-    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="text" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
-    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
+    ${store.get("phq_tt_key") ? `<div class="small">Saved client key: ${maskKey(store.get("phq_tt_key"))}</div>` : ""}
+    ${store.get("phq_tt_secret") ? `<div class="small">Saved client secret: ${maskKey(store.get("phq_tt_secret"))}</div>` : ""}
+    <div class="field"><label for="ttKeyIn">TikTok client key</label><input id="ttKeyIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_tt_key')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_key") ? "Saved — paste to replace" : "aw…"}"></div>
+    <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
     <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
   </div>`}
   <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render()">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
