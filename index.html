@@ -469,8 +469,9 @@ html.notif-lock,body.notif-lock{overflow:hidden}
 </div>
 
 <script>
-const P = {youtube:"YouTube", instagram:"Instagram", tiktok:"TikTok"};
-const ORDER = ["youtube","instagram","tiktok"];
+const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram"};
+// Platform order everywhere (Noor, Dec 10 2026): TikTok between YouTube and Instagram.
+const ORDER = ["youtube","tiktok","instagram"];
 const STATUS = {posted:"Posted", upcoming:"Scheduled", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
@@ -1898,7 +1899,7 @@ function viewComments(){
   const cs = every.filter(c => CFILTER === "all" ? true : CFILTER === "reply" ? needsReply(c) : c.platform === CFILTER);
   let h = `<div style="display:flex;align-items:center;gap:10px"><h1 style="flex:1">Comments</h1><button aria-pressed="${CFILTER==="reply"}" onclick="setC(CFILTER==='reply'?'all':'reply')" title="Needs reply" aria-label="Needs reply" style="position:relative;flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1px solid ${CFILTER==="reply"?"var(--ink)":"var(--line)"};background:${CFILTER==="reply"?"var(--ink)":"var(--surface)"};color:${CFILTER==="reply"?"var(--bg)":"var(--ink)"}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>${open?`<span style="position:absolute;top:-4px;right:-4px;background:var(--signal);color:#fff;border-radius:999px;min-width:19px;height:19px;display:grid;place-items:center;padding:0 5px;font-size:11px;font-weight:700;border:2px solid var(--bg)">${open}</span>`:""}</button></div><div class="sub">${open ? `${open} waiting for your reply` : "You've replied to everything."}</div>
     <div class="chips" style="margin-top:14px">` +
-    ["all","youtube","instagram","tiktok"].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
+    ["all", ...ORDER].map(p => `<button class="chip" aria-pressed="${CFILTER===p}" onclick="setC('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
   if (CFILTER === "tiktok"){
     h += TT.videos.length ? TT.videos.map(v => `<div class="panel" style="margin-top:10px">
       <a class="vid" href="${esc(v.share_url||"#")}" target="_blank" rel="noopener" style="margin-bottom:8px">
