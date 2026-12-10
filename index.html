@@ -344,8 +344,12 @@ function warnBanner(){
 }
 const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
 
-// ---------- notifications (history in schedule.json, read state on device) ----------
+// ---------- notifications (history + read/cleared state in schedule.json) ----------
 const notifIds = k => { try { return JSON.parse(store.get(k) || "[]"); } catch(e){ return []; } };
+// Read/cleared state is shared (schedule.json) with local fallback, by ID,
+// so refresh/reopen/server re-merge can never resurrect or un-read items.
+const notifReadIds = () => new Set([...notifIds("phq_notif_read"),
+  ...((SCHED && Array.isArray(SCHED.notifications_read)) ? SCHED.notifications_read : [])]);
 function notifications(){
   const out = [], seen = new Set();
   const add = n => { if (!n || !n.message) return; const id = n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message;
@@ -355,21 +359,47 @@ function notifications(){
   // Active warnings also show here even if an older script wrote no history.
   schedWarnings().forEach(w => add({id:"warn|"+w.id+"|"+w.platform+"|"+w.warning, at:(SCHED&&SCHED.updated_at)||null,
     severity:"warning", title:w.title, platform:w.platform, message:w.title + " — " + w.warning}));
-  const cleared = new Set(notifIds("phq_notif_cleared"));
+  const cleared = new Set([...notifIds("phq_notif_cleared"),
+    ...((SCHED && Array.isArray(SCHED.notifications_cleared)) ? SCHED.notifications_cleared : [])]);
   return out.filter(n => !cleared.has(n.id))
     .sort((a,b) => String(b.at||"").localeCompare(String(a.at||""))).slice(0,50);
 }
 function updateBell(){
   const badge = $("#bellBadge"); if (!badge) return;
-  const read = new Set(notifIds("phq_notif_read"));
+  const read = notifReadIds();
   const n = notifications().filter(x => !read.has(x.id)).length;
   badge.textContent = n > 99 ? "99+" : String(n);
   badge.classList.toggle("hidden", n === 0);
 }
+// Read/clear state is permanent and shared: record IDs in schedule.json on
+// GitHub (notifications_read / notifications_cleared; cleared items are also
+// removed), so no refresh, reopen, or other device can resurrect or un-read
+// them. Local lists are the fallback if the write fails.
+async function syncNotifStateShared(readIds, clearIds){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo || (!readIds.length && !clearIds.length)) return;
+  try {
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    for (let attempt = 0; attempt < 2; attempt++){
+      const cur = await gh("/contents/schedule.json");
+      if (!cur.ok) return;
+      const meta = await cur.json();
+      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
+      const cleared = new Set([...(Array.isArray(doc.notifications_cleared) ? doc.notifications_cleared : []), ...clearIds]);
+      doc.notifications_cleared = [...cleared].slice(-200);
+      doc.notifications_read = [...new Set([...(Array.isArray(doc.notifications_read) ? doc.notifications_read : []), ...readIds])].slice(-200);
+      doc.notifications = (Array.isArray(doc.notifications) ? doc.notifications : [])
+        .filter(n => !cleared.has(n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message));
+      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: notification read/clear state", content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
+      if (r.ok){ SCHED = doc; updateBell(); return; }
+      if (r.status !== 409) return;
+    }
+  } catch(e){}
+}
 function closeNotifs(){ const el = $("#notifWrap"); if (el) el.remove(); }
 function openNotifs(){
   closeNotifs();
-  const read = new Set(notifIds("phq_notif_read"));
+  const read = notifReadIds();
   const list = notifications();
   const wrap = document.createElement("div");
   wrap.className = "notifwrap"; wrap.id = "notifWrap";
@@ -387,12 +417,19 @@ function openNotifs(){
   wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
   $("#notifClose").onclick = closeNotifs;
   const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
-    store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), ...list.map(n=>n.id)])].slice(-200)));
-    updateBell(); openNotifs(); };
+    const ids = list.map(n=>n.id);
+    store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), ...ids])].slice(-200)));
+    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), ...ids])].slice(-200);
+    updateBell(); openNotifs(); syncNotifStateShared(ids, []); };
   const cl = $("#notifClear"); if (cl) cl.onclick = () => {
-    if (!confirm("Clear notification history on this device?")) return;
-    store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), ...list.map(n=>n.id)])].slice(-200)));
-    updateBell(); openNotifs(); };
+    if (!confirm("Clear notification history?")) return;
+    const ids = list.map(n=>n.id);
+    store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), ...ids])].slice(-200)));
+    if (SCHED){
+      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), ...ids])].slice(-200);
+      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => !ids.includes(n.id));
+    }
+    updateBell(); openNotifs(); syncNotifStateShared([], ids); };
 }
 const schedEarliest = v => ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
 function schedIdFor(text){
