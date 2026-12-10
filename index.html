@@ -384,6 +384,15 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard .pstat.st-library{background:var(--faint)}
 .wcard .pstat.st-failed{background:#C0392B}
 .wcard .pstat.st-warn{background:#E67E22}
+/* Tap a scheduled/library/failed time to change it right there (Noor,
+   Dec 10 2026): cell is a button with a subtle pencil, opening the
+   existing calendar editor focused on that platform. Posted cells
+   stay links. Facebook edits the Instagram/Meta time (mirror). */
+.wcard button.pill{font:inherit;color:inherit;cursor:pointer;text-align:left;width:100%}
+.wcard button.pill:hover{filter:brightness(.98)}
+.wcard .pedit{flex:none;display:grid;place-items:center;color:var(--faint)}
+.wcard .pedit svg{width:11px;height:11px;display:block}
+.calrow-focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 @media (max-width:480px){
   .wcard .pills{grid-template-columns:repeat(2,minmax(0,1fr))}
   .wcard .pill{padding:5px 9px}
@@ -1209,18 +1218,27 @@ async function openPlayer(id){
 function calKey(e){ if (e.key === "Escape") closeCalSheet(); }
 function closeCalSheet(){
   const el = $("#calSheet"); if (!el) return;
-  const backTo = el.dataset.returnId;
+  const backTo = el.dataset.returnId, backPlatform = el.dataset.returnPlatform;
   el.remove();
   if (!$("#notifWrap") && !$("#notifDetail")) unlockNotifScroll();
   document.removeEventListener("keydown", calKey);
-  if (backTo){ const btn = document.querySelector(`.calbtn[data-cal="${CSS.escape(backTo)}"]`); if (btn) btn.focus({preventScroll:true}); }
+  if (backTo){
+    const pill = backPlatform && document.querySelector(`.wcard[data-vid="${CSS.escape(backTo)}"] [data-time-edit="${CSS.escape(backPlatform)}"]`);
+    const btn = pill || document.querySelector(`.calbtn[data-cal="${CSS.escape(backTo)}"]`);
+    if (btn) btn.focus({preventScroll:true});
+  }
 }
-function openCalSheet(id){
+function openCalSheet(id, focusPlatform){
   const v = schedVideos().find(x => x.id === id);
   if (!v) return;
+  // Facebook is a mirror of the Meta/Instagram slot: editing its cell
+  // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
+  // no fake platforms.facebook entry is ever created.
+  const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
   const old = $("#calSheet"); if (old) old.remove();
   const wrap = document.createElement("div");
   wrap.className = "ndetailwrap"; wrap.id = "calSheet"; wrap.dataset.returnId = id;
+  if (focusPlatform) wrap.dataset.returnPlatform = focusPlatform;
   wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="Schedule times for ${esc(v.title)}">
     <div class="ndetailhead">
       <button type="button" class="nback" id="calBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
@@ -1230,7 +1248,7 @@ function openCalSheet(id){
       <h2>Schedule times</h2>
       <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>Change a time only if you need to — saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms.</div>
       ${SCHED_ORDER.map(p => { const s = (v.platforms||{})[p] || {}; const es = effStatus(v,p);
-        return `<div class="calrow">${pf(p)}
+        return `<div class="calrow${p === focusP ? " calrow-focus" : ""}" id="calrow-${v.id}-${p}">${pf(p)}
           <div class="calwhen">${P[p]} ${es === "posted" ? "posted" : es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(fmtDay(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
           <input id="caltime-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}" aria-label="${P[p]} date and time">
         </div>`; }).join("")}
@@ -1248,7 +1266,12 @@ function openCalSheet(id){
   $("#calBack").onclick = closeCalSheet;
   $("#calCancel").onclick = closeCalSheet;
   $("#calSave").onclick = () => saveCalTimes(id);
-  $("#calBack").focus({preventScroll:true});
+  if (focusP && SCHED_ORDER.includes(focusP)){
+    const input = document.getElementById(`caltime-${id}-${focusP}`);
+    const row = document.getElementById(`calrow-${id}-${focusP}`);
+    if (row) row.scrollIntoView({block:"center"});
+    if (input) input.focus({preventScroll:true});
+  } else $("#calBack").focus({preventScroll:true});
 }
 async function saveCalTimes(id){
   const times = {};
@@ -1923,16 +1946,22 @@ function viewWeek(){
           : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`
           : es === "failed" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
           : `<span class="pstat st-library" aria-hidden="true">–</span>`;
-        const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
+        const pencil = `<span class="pedit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>`;
+        const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}${es === "posted" ? "" : pencil}`;
         const url = pillUrl(v,p,es);
-        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`; }).join("")}</div>
+        // Posted: open the post. Scheduled/library/failed/warning: tap
+        // the time itself to change it (existing calendar editor,
+        // focused on this platform; Facebook -> Instagram/Meta time).
+        if (es === "posted") return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`;
+        const editLabel = `${label}, change time${p === "facebook" ? " (edits the Instagram/Meta time)" : ""}`;
+        return `<button type="button" class="${cls} pill-edit" data-time-edit="${p}" onclick="openCalSheet('${v.id}','${p}')" aria-label="${esc(editLabel)}" title="${esc(editLabel)}">${inner}</button>`; }).join("")}</div>
       <div class="capwrap">${editing
         ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(cap)}</textarea>
         <div class="fclabel">First comment</div>
         <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
         <div class="capbtns"><button type="button" class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
         <div class="savestat" id="savestat-${v.id}"></div>
-        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Times are behind the calendar icon on the card.</div>`
+        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Tap a scheduled time on the card (or the calendar icon) to change it.</div>`
         : see
         ? `<div class="captext full">${cap ? notifHtml(cap) : "No caption yet."}</div>
         ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
