@@ -361,21 +361,38 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .chip{flex:1 1 0;min-width:0;padding:8px 4px;border-radius:10px;border:0;background:transparent;color:var(--soft);font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,32,58,.15)}
 .weekchips .chip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
-.cm{padding:16px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-bottom:12px}
-.panel .cm{border:0;border-radius:0;margin:0;padding:14px 0;background:none;border-top:1px solid var(--line)}
+/* Comment thread line + dots (Noor, Dec 10 2026): every comment card
+   shares the same left edge and content line; a vertical thread line
+   runs down the left of the card (like the Today schedule timeline)
+   with a dot centred on it for each comment. Geometry: content starts
+   at 40px, line is left:24px + 2px wide (centre 25px), each 12px dot
+   sits at msg left:-21px so its centre is also 25px. box-sizing is
+   explicit on the dots — *{box-sizing} does not reach ::before. */
+.cm{position:relative;padding:16px 16px 16px 40px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-bottom:12px}
+.cm::before{content:"";position:absolute;left:24px;top:18px;bottom:18px;width:2px;background:var(--line);border-radius:2px;pointer-events:none}
+.panel .cm{border:0;border-radius:0;margin:0;padding:14px 0 14px 40px;background:none;border-top:1px solid var(--line)}
+.panel .cm::before{top:16px;bottom:16px}
 .panel .cm:first-child{border-top:0;padding-top:0}
+.panel .cm:first-child::before{top:2px}
 .vid{display:flex;gap:10px;align-items:center;text-decoration:none;margin-bottom:12px;min-width:0}
 .cthumb{flex:none;width:40px;height:54px;border-radius:7px;background:var(--line) center/cover no-repeat}
 .vtitle{display:flex;flex-direction:column;gap:2px;min-width:0;font-weight:600;line-height:1.25}
 .vtitle > span:first-child{overflow-wrap:anywhere}
-.msg{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.msg{position:relative;display:flex;gap:10px;align-items:flex-start;min-width:0}
+.msg::before{content:"";box-sizing:border-box;position:absolute;left:-21px;top:9px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--faint);pointer-events:none}
+.msg.me::before{background:var(--ok);border-color:var(--ok)}
 .av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--display);background:var(--line);color:var(--ink)}
 .msg.me .av{background:var(--ink)!important;color:var(--bg)!important}
 .mbody{min-width:0;flex:1}
 .mbody p{margin:0;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.4}
 .meta2{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:13px;color:var(--soft);margin-top:3px}
-.thread{margin:10px 0 0 40px;display:flex;flex-direction:column;gap:10px}
-.thread .av{width:24px;height:24px;font-size:11px}
+/* Replies: one small consistent 12px indent (was 40px, which pushed
+   them out of line with the first comment); their dots shift back by
+   the same 12px so every dot stays centred on the one thread line,
+   and reply avatars match the main 30px so text edges line up. */
+.thread{margin:10px 0 0 12px;display:flex;flex-direction:column;gap:10px}
+.thread .msg::before{left:-33px}
+.thread .av{width:30px;height:30px;font-size:13px}
 .linkbtn{font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;padding:2px 0}
 .needs{font-size:12px;font-weight:600;color:var(--signal);border:1px solid var(--signal);border-radius:999px;padding:1px 8px}
 
