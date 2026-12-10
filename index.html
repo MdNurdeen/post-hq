@@ -367,8 +367,9 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .weekchips .chip-scheduled::before{background:#F2C230;box-shadow:inset 0 0 0 1px #D9A400}
 /* Week card platform rows compact (Noor, Dec 10 2026): little platform
    mark + time + status icon instead of "YouTube 7:15 AM · posted" text.
-   Posted = white tick in a dark green circle; scheduled = yellow clock;
-   library = grey dash; failed/warning = !. Two per line on phone,
+   Posted = plain bold green tick, no circle (Noor softened it Dec 10);
+   scheduled = yellow clock, library = grey dash, failed/warning = !,
+   all plain glyphs with no filled disc behind them. Two per line on phone,
    four in one row on wider screens, so cards take less vertical space.
    Full platform/time/status stays in each cell's aria-label + title. */
 .wcard .pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
@@ -376,13 +377,13 @@ a.pill-link{min-height:34px;padding:5px 10px}
 .wcard a.pill-link{min-height:34px;padding:5px 8px}
 .wcard .pill .pf{gap:0;flex:none}
 .wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit}
-.wcard .pstat{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;line-height:1}
-.wcard .pstat.st-posted{background:#177A4A;color:#fff}
-.wcard .pstat.st-scheduled{background:#F2C230;color:#7A5A00;box-shadow:inset 0 0 0 1px #D9A400}
-.wcard .pstat.st-scheduled svg{width:11px;height:11px;display:block}
-.wcard .pstat.st-library{background:color-mix(in srgb,var(--faint) 55%,transparent);color:var(--surface)}
-.wcard .pstat.st-failed{background:#C0392B;color:#fff}
-.wcard .pstat.st-warn{background:#E67E22;color:#fff}
+.wcard .pstat{flex:none;width:17px;height:17px;display:grid;place-items:center;font-size:13px;font-weight:900;line-height:1;background:none}
+.wcard .pstat.st-posted{color:#1E9E5A;font-size:15px}
+.wcard .pstat.st-scheduled{color:#D9A400}
+.wcard .pstat.st-scheduled svg{width:14px;height:14px;display:block}
+.wcard .pstat.st-library{color:var(--faint)}
+.wcard .pstat.st-failed{color:#C0392B;font-size:14px}
+.wcard .pstat.st-warn{color:#E67E22;font-size:14px}
 @media (max-width:480px){
   .wcard .pills{grid-template-columns:repeat(2,minmax(0,1fr))}
   .wcard .pill{padding:5px 9px}
@@ -1919,7 +1920,7 @@ function viewWeek(){
         const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
         const stat = warn ? `<span class="pstat st-warn" aria-hidden="true">!</span>`
           : es === "posted" ? `<span class="pstat st-posted" aria-hidden="true">✓</span>`
-          : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke="none"/><path d="M12 7v5l3.5 2"/></svg></span>`
+          : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`
           : es === "failed" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
           : `<span class="pstat st-library" aria-hidden="true">–</span>`;
         const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
