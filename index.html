@@ -215,10 +215,10 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 
 /* follower growth graph (tap a follower card) */
 .trio > button{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative}
-.trio > button .graphcue{display:flex;align-items:center;gap:7px;margin-top:10px;color:var(--ink);font-size:13px;font-weight:700;line-height:1}
-.trio > button .chev{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--pc) 18%,var(--surface));border:1px solid color-mix(in srgb,var(--pc) 45%,var(--line));color:var(--ink);box-shadow:0 1px 3px rgba(24,32,58,.14);transition:transform .2s ease,background .2s ease}
-.trio > button .chev svg{width:18px;height:18px;display:block}
-.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg);background:color-mix(in srgb,var(--pc) 30%,var(--surface))}
+.trio > button .graphcue{display:flex;align-items:center;gap:6px;margin-top:10px;color:var(--soft);font-size:13px;font-weight:500;line-height:1}
+.trio > button .chev{width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--pc) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--pc) 22%,var(--line));color:var(--soft);transition:transform .2s ease,background .2s ease}
+.trio > button .chev svg{width:14px;height:14px;display:block}
+.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg);background:color-mix(in srgb,var(--pc) 16%,var(--surface))}
 @media (prefers-reduced-motion: reduce){.trio > button .chev{transition:none}}
 .trio > button[aria-expanded="true"]{outline:2px solid var(--pc);outline-offset:-2px}
 .fgraph{margin-top:8px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--pc) 7%,var(--surface));border:1px solid var(--line)}
@@ -237,32 +237,50 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .bell{position:relative;width:42px;height:42px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
 .bell svg{width:20px;height:20px}
 .bell .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--signal,#E5483F);color:#fff;font:700 11px/18px var(--body);text-align:center}
-.notifwrap{position:fixed;inset:0;z-index:30;background:rgba(16,21,42,.45);display:flex;align-items:flex-end;justify-content:center}
-.notifpanel{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 -12px 40px rgba(16,21,42,.25)}
+html.notif-lock,body.notif-lock{overflow:hidden}
+.notifwrap{position:fixed;inset:0;z-index:30;background:rgba(16,21,42,.45);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
+.notifpanel{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(16,21,42,.25)}
 .notifpanel h2{margin:0;font:700 19px var(--display)}
-.notifhead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.notifhead{position:sticky;top:0;z-index:2;flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:14px 18px 10px}
+.notifhead .nrow1{display:flex;align-items:center;gap:10px}
 .notifhead .sp{flex:1}
+.notifhead .nacts{display:flex;gap:8px;margin-top:10px}
+.notifhead .nacts button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:600 13.5px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nclose{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nclose svg{width:18px;height:18px}
+.notiflist{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 18px calc(env(safe-area-inset-bottom) + 18px)}
 .notif{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.notif:first-child{border-top:0}
 .notif .ntap{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 0;margin:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;min-height:48px}
 .notif .nhead{display:flex;align-items:flex-start;gap:8px}
 .notif .nhead .ntitle{flex:1;min-width:0}
-.notif .chev{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--soft);transition:transform .18s ease}
-.notif .chev svg{width:16px;height:16px}
-.notif.open .chev{transform:rotate(180deg)}
+.notif .chev{flex:none;width:26px;height:26px;display:grid;place-items:center;color:var(--soft)}
+.notif .chev svg{width:18px;height:18px;transform:rotate(-90deg)}
 .notif .ntitle{font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .notif .nhint{font-size:12px;color:var(--soft);margin-top:3px}
-.notif.open .nhint{display:none}
-.notif .ndetail{display:none;padding:2px 0 8px}
-.notif.open .ndetail{display:block}
 .notif .nmeta{font-size:12.5px;color:var(--soft);margin-top:8px;line-height:1.5}
-.notif .nlink{display:inline-block;margin-top:10px;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none}
 .notif .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:#7884AA}
 .notif.sev-warning .dot{background:#D99A16}.notif.sev-error .dot{background:#E5483F}.notif.sev-success .dot{background:#2E9E5B}.notif.sev-info .dot{background:#4A6FD9}
 .notif.unread .ntitle{font-weight:800}
 .notif .nmsg{line-height:1.45;overflow-wrap:anywhere;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.notif.open .nmsg{-webkit-line-clamp:unset;display:block;overflow:visible}
 .notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
-.notif .ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
+.ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
+/* full-screen notification detail sheet: header + footer always visible,
+   only the body between them scrolls, so Back can never scroll away */
+.ndetailwrap{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;justify-content:center;overscroll-behavior:contain}
+.ndetailsheet{width:100%;max-width:560px;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.ndetailhead{position:sticky;top:0;z-index:2;flex:none;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nback{flex:none;min-height:44px;display:inline-flex;align-items:center;gap:4px;padding:10px 16px 10px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.nback svg{width:18px;height:18px;transform:rotate(90deg)}
+.ndetailhead .ncat{margin:0;flex:none}
+.ndetailhead .dtitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.ndetailbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:20px 20px 28px}
+.ndetailbody h2{margin:0 0 6px;font:700 24px/1.25 var(--display);overflow-wrap:anywhere}
+.ndetailbody .nmeta{font-size:13px;color:var(--soft);line-height:1.55;margin-bottom:16px}
+.ndetailmsg{font-size:17px;line-height:1.6;overflow-wrap:anywhere}
+.ndetailfoot{position:sticky;bottom:0;z-index:2;flex:none;display:flex;gap:10px;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.ndetailfoot .ndelete{flex:1;min-height:48px;border:1px solid var(--signal,#E5483F);border-radius:999px;background:none;color:var(--signal,#E5483F);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ndetailfoot .nlink{flex:1;min-height:48px;display:grid;place-items:center;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:700;text-decoration:none}
 </style>
 </head>
 <body>
@@ -468,50 +486,114 @@ function markNotifRead(id){
   }
   updateBell();
 }
-function closeNotifs(){ const el = $("#notifWrap"); if (el) el.remove(); }
+// Scroll lock while the bell list or a detail sheet is open, so the page
+// behind never scrolls and the user always knows where they are.
+function lockNotifScroll(){ document.documentElement.classList.add("notif-lock"); document.body.classList.add("notif-lock"); }
+function unlockNotifScroll(){ document.documentElement.classList.remove("notif-lock"); document.body.classList.remove("notif-lock"); }
+function notifKey(e){
+  if (e.key !== "Escape") return;
+  if ($("#notifDetail")) closeNotifDetail();
+  else if ($("#notifWrap")) closeNotifs();
+}
+function closeNotifDetail(){
+  const el = $("#notifDetail"); if (!el) return;
+  const backTo = el.dataset.returnId;
+  el.remove();
+  if (!$("#notifWrap")){ unlockNotifScroll(); document.removeEventListener("keydown", notifKey); }
+  // Return focus to the row they opened; the list DOM was never touched,
+  // so its scroll position is exactly where they left it.
+  if (backTo){ const btn = document.querySelector(`.notif[data-nid="${CSS.escape(backTo)}"] .ntap`); if (btn) btn.focus({preventScroll:true}); }
+}
+function closeNotifs(){
+  const el = $("#notifWrap"); if (el) el.remove();
+  const d = $("#notifDetail"); if (d) d.remove();
+  unlockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+}
+// Delete one notification for good: local cleared list always, shared
+// schedule.json for personal items (broadcast stays per-device).
+function deleteNotif(id){
+  store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), id])].slice(-200)));
+  if (!id.startsWith("bc:")){
+    if (SCHED){
+      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), id])].slice(-200);
+      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => n.id !== id);
+    }
+    syncNotifStateShared([], [id]);
+  }
+  updateBell();
+}
+// Full-screen detail sheet: sticky Back header + sticky footer, only the
+// body scrolls. Back returns to the bell list exactly as it was.
+function openNotifDetail(n){
+  const old = $("#notifDetail"); if (old) old.remove();
+  markNotifRead(n.id);
+  const row = document.querySelector(`.notif[data-nid="${CSS.escape(n.id)}"]`);
+  if (row) row.classList.remove("unread");
+  const wrap = document.createElement("div");
+  wrap.className = "ndetailwrap"; wrap.id = "notifDetail"; wrap.dataset.returnId = n.id;
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${esc(n.title || "Notification")}">
+    <div class="ndetailhead">
+      <button type="button" class="nback" id="notifBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
+      ${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}
+      <span class="dtitle">${esc(n.title || "Notification")}</span>
+    </div>
+    <div class="ndetailbody">
+      <h2>${esc(n.title || "Notification")}</h2>
+      <div class="nmeta">${n.category ? esc(n.category) + " · " : ""}${esc(sevLabel(n.severity))}${n.platform && P[n.platform] ? " · " + esc(P[n.platform]) : ""}${n.at ? "<br>" + esc(longDate(n.at)) + ", " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
+      <div class="ndetailmsg">${notifHtml(n.message)}</div>
+    </div>
+    <div class="ndetailfoot">
+      ${n.link ? `<a class="nlink" href="${esc(n.link)}" target="_blank" rel="noopener">Open link</a>` : ""}
+      <button type="button" class="ndelete" id="notifDelete">Delete</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  lockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+  document.addEventListener("keydown", notifKey);
+  $("#notifBack").onclick = closeNotifDetail;
+  $("#notifDelete").onclick = () => {
+    if (!confirm("Delete this notification?")) return;
+    deleteNotif(n.id);
+    const d = $("#notifDetail"); if (d) d.remove();
+    openNotifs();
+  };
+  $("#notifBack").focus({preventScroll:true});
+}
 function openNotifs(){
-  closeNotifs();
+  const existing = $("#notifWrap"); if (existing) existing.remove();
   const read = notifReadIds();
   const list = notifications();
   const wrap = document.createElement("div");
   wrap.className = "notifwrap"; wrap.id = "notifWrap";
-  wrap.innerHTML = `<div class="notifpanel" role="dialog" aria-label="Notifications">
-    <div class="notifhead"><h2>Notifications</h2><span class="sp"></span>
-    ${list.length ? `<button class="linkbtn" id="notifReadAll">Mark all read</button>
-    <button class="linkbtn" id="notifClear">Clear history</button>` : ""}
-    <button class="linkbtn" id="notifClose">Close</button></div>
+  wrap.innerHTML = `<div class="notifpanel" role="dialog" aria-modal="true" aria-label="Notifications">
+    <div class="notifhead">
+      <div class="nrow1"><h2>Notifications</h2><span class="sp"></span>
+      <button type="button" class="nclose" id="notifClose" aria-label="Close notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      ${list.length ? `<div class="nacts"><button type="button" id="notifReadAll">Mark all read</button><button type="button" id="notifClear">Clear history</button></div>` : ""}
+    </div>
+    <div class="notiflist">
     ${list.length ? list.map((n,i) => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}" data-nid="${esc(n.id)}">
       <span class="dot"></span><div>
-      <button type="button" class="ntap" aria-expanded="false" aria-controls="ndetail-${i}">
+      <button type="button" class="ntap" data-nidx="${i}" aria-haspopup="dialog">
         ${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}
         <span class="nhead"><span class="ntitle">${esc(n.title || "Notification")}</span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></span>
         <span class="nmsg">${notifHtml(n.message)}</span>
         <span class="ntime" style="display:block">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</span>
         <span class="nhint" style="display:block">Tap to read</span>
       </button>
-      <div class="ndetail" id="ndetail-${i}">
-        <div class="nmeta">${n.category ? esc(n.category) + " · " : ""}${esc(sevLabel(n.severity))}${n.platform && P[n.platform] ? " · " + esc(P[n.platform]) : ""}${n.at ? "<br>" + esc(longDate(n.at)) + ", " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
-        ${n.link ? `<a class="nlink" href="${esc(n.link)}" target="_blank" rel="noopener">Open link</a>` : ""}
-      </div></div></div>`).join("")
+      </div></div>`).join("")
       : `<div class="empty">No notifications yet. Announcements and scheduler warnings will show up here.</div>`}
+    </div>
   </div>`;
   document.body.appendChild(wrap);
-  // Accordion: tap a notification to expand it in place (one open at a
-  // time), tap again to collapse. Opening marks it read.
+  lockNotifScroll();
+  document.removeEventListener("keydown", notifKey);
+  document.addEventListener("keydown", notifKey);
+  // Tap a notification -> full-screen detail sheet over the list.
   wrap.querySelectorAll(".notif .ntap").forEach(btn => {
-    btn.onclick = () => {
-      const row = btn.closest(".notif"), wasOpen = row.classList.contains("open");
-      wrap.querySelectorAll(".notif.open").forEach(r => {
-        r.classList.remove("open");
-        const b = r.querySelector(".ntap"); if (b) b.setAttribute("aria-expanded", "false");
-      });
-      if (!wasOpen){
-        row.classList.add("open");
-        btn.setAttribute("aria-expanded", "true");
-        row.classList.remove("unread");
-        markNotifRead(row.dataset.nid);
-      }
-    };
+    btn.onclick = () => openNotifDetail(list[Number(btn.dataset.nidx)]);
   });
   wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
   $("#notifClose").onclick = closeNotifs;
