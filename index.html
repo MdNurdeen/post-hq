@@ -62,6 +62,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* type */
 h1{font:800 34px/1 var(--display);letter-spacing:-.025em;margin:0}
+/* Today date masthead (Noor, Dec 10 2026): designer stack, never an
+   awkward wrap — letterspaced uppercase weekday eyebrow with a short
+   signal-red rule, over a large month + lighter day number. */
+.dateline{margin-top:2px}
+.dateline .dow{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--body);letter-spacing:.24em;text-transform:uppercase;color:var(--soft)}
+.dateline .dow::before{content:"";width:24px;height:2px;border-radius:2px;background:var(--signal);flex:none}
+.dateline .dmy{display:block;margin-top:9px;font:800 40px/1.02 var(--display);letter-spacing:-.03em;white-space:nowrap}
+.dateline .dnum{font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums}
 h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .sub{color:var(--soft);font-size:14px;margin-top:4px}
 .small{font-size:13px;color:var(--soft)}
@@ -1582,7 +1590,8 @@ function viewToday(){
       problems.slice(0,4).map(s => `<p>${esc(s.title)}, ${P[s.platform]}, ${fmtDay(s.time)} ${fmtTime(s.time)}: ${s.status === "failed" ? "the scheduler couldn't schedule it." : "the time passed and the post isn't there."}</p>`).join("") + `</div>`;
   }
 
-  h += `<h1>${esc(longDate(now))}</h1>`;
+  const dp = Object.fromEntries(new Intl.DateTimeFormat("en-US", {weekday:"long", month:"long", day:"numeric", timeZone: tz()}).formatToParts(new Date(now)).map(p => [p.type, p.value]));
+  h += `<h1 class="dateline" aria-label="${esc(longDate(now))}"><span class="dow" aria-hidden="true">${esc(dp.weekday)}</span><span class="dmy" aria-hidden="true">${esc(dp.month)} <span class="dnum">${esc(dp.day)}</span></span></h1>`;
   // Videos already posted today belong above the Now line, even when they
   // were posted outside the master schedule (e.g. this morning's video).
   const groups = [];
