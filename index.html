@@ -365,6 +365,28 @@ a.pill-link{min-height:34px;padding:5px 10px}
    Scheduled yellow, Library grey (the faint default above). */
 .weekchips .chip-posted::before{background:var(--ok)}
 .weekchips .chip-scheduled::before{background:#F2C230;box-shadow:inset 0 0 0 1px #D9A400}
+/* Week card platform rows compact (Noor, Dec 10 2026): little platform
+   mark + time + status icon instead of "YouTube 7:15 AM · posted" text.
+   Posted = white tick in a dark green circle; scheduled = yellow clock;
+   library = grey dash; failed/warning = !. Two per line on phone,
+   four in one row on wider screens, so cards take less vertical space.
+   Full platform/time/status stays in each cell's aria-label + title. */
+.wcard .pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
+.wcard .pill{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:34px;padding:5px 8px;border-radius:999px;white-space:nowrap;overflow:hidden}
+.wcard a.pill-link{min-height:34px;padding:5px 8px}
+.wcard .pill .pf{gap:0;flex:none}
+.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit}
+.wcard .pstat{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;line-height:1}
+.wcard .pstat.st-posted{background:#177A4A;color:#fff}
+.wcard .pstat.st-scheduled{background:#F2C230;color:#7A5A00;box-shadow:inset 0 0 0 1px #D9A400}
+.wcard .pstat.st-scheduled svg{width:11px;height:11px;display:block}
+.wcard .pstat.st-library{background:color-mix(in srgb,var(--faint) 55%,transparent);color:var(--surface)}
+.wcard .pstat.st-failed{background:#C0392B;color:#fff}
+.wcard .pstat.st-warn{background:#E67E22;color:#fff}
+@media (max-width:480px){
+  .wcard .pills{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wcard .pill{padding:5px 9px}
+}
 /* Comment thread (Noor, Dec 10 2026): NO dots and NO extra line down
    the left of the card. The round profile avatars themselves are
    connected R -> P -> R by a soft thread through their centres.
@@ -1892,10 +1914,17 @@ function viewWeek(){
       <div class="small${allPosted ? " s-posted" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${allPosted ? "Posted everywhere" : SCHED_ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
         const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
-        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled · verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}`;
+        const statusText = warn ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : "not scheduled";
+        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
         const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
+        const stat = warn ? `<span class="pstat st-warn" aria-hidden="true">!</span>`
+          : es === "posted" ? `<span class="pstat st-posted" aria-hidden="true">✓</span>`
+          : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke="none"/><path d="M12 7v5l3.5 2"/></svg></span>`
+          : es === "failed" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
+          : `<span class="pstat st-library" aria-hidden="true">–</span>`;
+        const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
         const url = pillUrl(v,p,es);
-        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
+        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`; }).join("")}</div>
       <div class="capwrap">${editing
         ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(cap)}</textarea>
         <div class="fclabel">First comment</div>
