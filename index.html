@@ -373,10 +373,10 @@ a.pill-link{min-height:34px;padding:5px 10px}
    four in one row on wider screens, so cards take less vertical space.
    Full platform/time/status stays in each cell's aria-label + title. */
 .wcard .pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
-.wcard .pill{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:34px;padding:5px 8px;border-radius:999px;white-space:nowrap;overflow:hidden}
-.wcard a.pill-link{min-height:34px;padding:5px 8px}
+.wcard .pill{display:flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:36px;padding:5px 10px;border-radius:999px;white-space:nowrap;overflow:visible}
+.wcard a.pill-link{min-height:36px;padding:5px 10px}
 .wcard .pill .pf{gap:0;flex:none}
-.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit}
+.wcard .pill .ptime{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;color:inherit;flex:none}
 .wcard .pstat{flex:none;width:17px;height:17px;display:grid;place-items:center;font-size:11px;font-weight:900;line-height:1;color:#fff;border-radius:50%}
 .wcard .pstat.st-posted{background:#177A4A}
 .wcard .pstat.st-scheduled{background:#F2C230;color:#7A5A00;box-shadow:inset 0 0 0 1px #D9A400}
@@ -390,12 +390,16 @@ a.pill-link{min-height:34px;padding:5px 10px}
    stay links. Facebook edits the Instagram/Meta time (mirror). */
 .wcard button.pill{font:inherit;color:inherit;cursor:pointer;text-align:left;width:100%}
 .wcard button.pill:hover{filter:brightness(.98)}
-.wcard .pedit{flex:none;display:grid;place-items:center;color:var(--faint)}
-.wcard .pedit svg{width:11px;height:11px;display:block}
+/* Pencil clearly visible on laptop (Noor, Dec 10 2026): larger,
+   darker, pushed to the cell's right edge, never clipped. */
+.wcard .pedit{flex:none;display:grid;place-items:center;color:var(--ink);opacity:.72;margin-left:auto;padding-left:2px}
+.wcard .pedit svg{width:14px;height:14px;display:block}
+.wcard button.pill:hover .pedit,.wcard button.pill:focus-visible .pedit{opacity:1}
 .calrow-focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 @media (max-width:480px){
   .wcard .pills{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .wcard .pill{padding:5px 9px}
+  .wcard .pill{padding:5px 9px;gap:5px}
+  .wcard .pedit svg{width:13px;height:13px}
 }
 /* Comment thread (Noor, Dec 10 2026): NO dots and NO extra line down
    the left of the card. The round profile avatars themselves are
@@ -1953,7 +1957,7 @@ function viewWeek(){
           : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`
           : es === "failed" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
           : `<span class="pstat st-library" aria-hidden="true">–</span>`;
-        const pencil = `<span class="pedit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>`;
+        const pencil = `<span class="pedit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>`;
         const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}${es === "posted" ? "" : pencil}`;
         const url = pillUrl(v,p,es);
         // Posted: open the post. Scheduled/library/failed/warning: tap
