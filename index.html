@@ -90,6 +90,14 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot.past:not(.posted):not(.problem){opacity:.7}
 .state{font-size:13px;font-weight:600}
 .s-posted,.s-upcoming,.s-scheduled,.s-posting{color:var(--soft)} .s-failed,.s-missing{color:var(--signal)} .s-unknown{color:var(--faint)}
+/* Today status = pill background only (Noor, Dec 10 2026): posted green
+   for the done/winning feel, scheduled yellow — same as Week pills.
+   Scoped to .slot so Week card text ("Posted everywhere") stays plain. */
+.slot .state{font-size:12px;padding:3px 9px;border-radius:999px;line-height:1.35}
+.slot .state.s-posted{background:var(--posted-bg);color:var(--posted-ink)}
+.slot .state.s-scheduled,.slot .state.s-upcoming,.slot .state.s-posting{background:var(--sched-bg);color:var(--sched)}
+.slot .state.s-failed,.slot .state.s-missing{background:var(--failed-bg);color:var(--failed-ink)}
+.slot .state.s-unknown{background:var(--library-bg);color:var(--library-ink)}
 .now{position:relative;height:0;margin:6px 0 10px}
 .now::before{content:"";position:absolute;left:-14px;right:0;top:0;height:2px;background:var(--signal)}
 .now span{position:absolute;left:-76px;top:-9px;width:56px;text-align:right;font:700 12px/18px var(--body);color:var(--signal)}
