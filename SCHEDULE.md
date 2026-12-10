@@ -71,12 +71,12 @@ sweep / Muse / the owner in the app).
   "updated_at": "2026-12-09T18:40:00-04:00",
   "videos": [
     {
-      "id": "PT-2026-008",
+      "id": "EXAMPLE-001",
       "slug": "example-video",
       "title": "Example title",
-      "youtube_title": "Punished for Opening Up: She Begged Him to Talk",
-      "caption": "She begged Leo to open up. Then he did.…",
-      "first_comment": "Example title, then used it against him — seen that one?",
+      "youtube_title": "Example YouTube title",
+      "caption": "Example caption",
+      "first_comment": "Example first comment",
       "file": "example-video.mp4",
       "thumbnail": "data:image/jpeg;base64,…",
       "platforms": {
