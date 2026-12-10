@@ -260,20 +260,20 @@ a.pill{text-decoration:none}
 .savestat.bad{color:var(--signal);font-weight:600}
 
 /* week card redesign (Noor, Dec 10 2026): card tap does not open the
-   editor; caption See more -> Edit; calendar icon top-right for times */
+   editor; caption See more -> Edit; date label top-right changes the
+   date, a platform pill changes that platform's time only */
 .wcard{cursor:default}
 .whead{display:flex;align-items:flex-start;gap:8px}
 .whead .title{flex:1;min-width:0}
-.calbtn{flex:none;width:40px;height:40px;margin:-7px -7px 0 0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--soft);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.calbtn svg{width:19px;height:19px}
-.calbtn:active{transform:scale(.94)}
+.datebtn{flex:none;min-height:40px;margin:-7px -4px 0 0;padding:6px 4px;border:0;background:none;color:var(--soft);font:600 12.5px var(--body);white-space:nowrap;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.datebtn:active{transform:scale(.96)}
 .capprev{margin-top:7px;overflow-wrap:anywhere}
 .seemore{display:inline-flex;align-items:center;min-height:40px;margin-top:0;padding:6px 4px;background:none;border:0;color:var(--ink);font:600 13.5px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wdetail .fullcap{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14.5px}
 .btn.small{padding:10px 16px;min-height:44px}
 .calrow{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--surface)}
 .calrow .calwhen{font-size:13px;color:var(--soft);margin:6px 0 10px}
-.calrow input[type=datetime-local]{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
+.calrow input[type=time],.calrow input[type=date]{width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px 10px;background:var(--bg);color:inherit;font:inherit;font-size:14px;-webkit-appearance:none;appearance:none}
 .ndetailfoot .nsave{flex:1;min-height:48px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ndetailfoot .nsave[hidden]{display:none}
 .ndetailfoot .ncancel{flex:1;min-height:48px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1218,10 +1218,12 @@ async function openPlayer(id){
     stage().innerHTML = poster(e.message || "The video could not be loaded.");
   }
 }
-// Calendar sheet: platform times live behind the calendar icon (top-right
-// of the card), not at the bottom of the caption editor. Full-screen with
-// sticky Back header + sticky Save/Cancel footer, like notifications, so
-// the way out is always on screen.
+// Date/time sheet, split (Noor, Dec 10 2026): a platform pill opens a
+// TIME-only picker for that platform (date untouched); the date label at
+// the card's top-right opens a DATE-only picker for the whole video
+// (every platform keeps its own time). Full-screen with sticky Back
+// header + sticky Save/Cancel footer, like notifications, so the way
+// out is always on screen.
 function calKey(e){ if (e.key === "Escape") closeCalSheet(); }
 function closeCalSheet(){
   const el = $("#calSheet"); if (!el) return;
@@ -1231,7 +1233,7 @@ function closeCalSheet(){
   document.removeEventListener("keydown", calKey);
   if (backTo){
     const pill = backPlatform && document.querySelector(`.wcard[data-vid="${CSS.escape(backTo)}"] [data-time-edit="${CSS.escape(backPlatform)}"]`);
-    const btn = pill || document.querySelector(`.calbtn[data-cal="${CSS.escape(backTo)}"]`);
+    const btn = pill || document.querySelector(`.datebtn[data-cal="${CSS.escape(backTo)}"]`);
     if (btn) btn.focus({preventScroll:true});
   }
 }
@@ -1242,29 +1244,39 @@ function openCalSheet(id, focusPlatform){
   // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
   // no fake platforms.facebook entry is ever created.
   const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
-  // Tapping a platform pill edits ONLY that platform (Noor, Dec 10):
-  // YouTube pill -> YouTube time box only, TikTok -> TikTok only.
-  // The calendar icon (no platform) still shows all platforms.
+  // Tapping a platform pill edits ONLY that platform's TIME (Noor,
+  // Dec 10): YouTube pill -> YouTube time picker only, no date shown.
+  // The date label (no platform) edits ONLY the video's date.
   const single = focusP && SCHED_ORDER.includes(focusP) ? focusP : null;
-  const shown = single ? [single] : SCHED_ORDER;
   const singleLabel = focusPlatform === "facebook" ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
+  const dateLabel = iso => new Date(iso).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","");
+  // Platforms whose date may move: never a posted one (that's history).
+  const movable = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted");
+  const movableTimes = movable.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort();
+  const videoDate = movableTimes.length ? toLocalInput(movableTimes[0]).slice(0,10) : todayKey();
   const old = $("#calSheet"); if (old) old.remove();
   const wrap = document.createElement("div");
   wrap.className = "ndetailwrap"; wrap.id = "calSheet"; wrap.dataset.returnId = id;
   if (focusPlatform) wrap.dataset.returnPlatform = focusPlatform;
-  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${single ? esc(singleLabel) + " time" : "Schedule times"} for ${esc(v.title)}">
+  const rows = single
+    ? (() => { const s = (v.platforms||{})[single] || {}; const es = effStatus(v,single);
+        return `<div class="calrow calrow-focus" id="calrow-${v.id}-${single}">${pf(single)}
+          <div class="calwhen">${P[single]} ${es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(dateLabel(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
+          <input id="caltime-${v.id}-${single}" type="time" value="${s.time ? toLocalInput(s.time).slice(11,16) : ""}" aria-label="${P[single]} time">
+        </div>`; })()
+    : `<div class="calrow calrow-focus" id="calrow-${v.id}-date">
+          <div class="calwhen">${movable.map(p => { const t = (v.platforms[p]||{}).time; return P[p] + (t ? " " + esc(fmtTime(t)) : " no time set"); }).join(" · ")}</div>
+          <input id="caldate-${v.id}" type="date" value="${videoDate}" aria-label="Video date">
+        </div>`;
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${single ? esc(singleLabel) + " time" : "Video date"} for ${esc(v.title)}">
     <div class="ndetailhead">
       <button type="button" class="nback" id="calBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
       <span class="dtitle">${esc(v.title)}</span>
     </div>
     <div class="ndetailbody">
-      <h2>${single ? esc(singleLabel) + " time" : "Schedule times"}</h2>
-      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>${single ? "Change the " + esc(singleLabel) + " time only — saving updates just this platform in the master schedule, then run the scheduling script on your laptop to apply it." : "Change a time only if you need to — saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms."}</div>
-      ${shown.map(p => { const s = (v.platforms||{})[p] || {}; const es = effStatus(v,p);
-        return `<div class="calrow${p === focusP ? " calrow-focus" : ""}" id="calrow-${v.id}-${p}">${pf(p)}
-          <div class="calwhen">${P[p]} ${es === "posted" ? "posted" : es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(fmtDay(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
-          <input id="caltime-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}" aria-label="${P[p]} date and time">
-        </div>`; }).join("")}
+      <h2>${single ? esc(singleLabel) + " time" : "Video date"}</h2>
+      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>${single ? "Time only — the date stays as it is. Saving updates just the " + esc(singleLabel) + " time in the master schedule, then run the scheduling script on your laptop to apply it." : "Date only — every platform keeps its own time. Saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms."}</div>
+      ${rows}
       <div class="savestat" id="calstat-${v.id}"></div>
     </div>
     <div class="ndetailfoot">
@@ -1279,9 +1291,9 @@ function openCalSheet(id, focusPlatform){
   $("#calBack").onclick = closeCalSheet;
   $("#calCancel").onclick = closeCalSheet;
   $("#calSave").onclick = () => saveCalTimes(id, single);
-  // Save changes appears only after a date/time actually changes
+  // Save changes appears only after the time/date actually changes
   // (Noor, Dec 10): hidden before, and hidden again if reverted.
-  const calInputs = shown.map(p => document.getElementById(`caltime-${id}-${p}`)).filter(Boolean);
+  const calInputs = [document.getElementById(single ? `caltime-${id}-${single}` : `caldate-${id}`)].filter(Boolean);
   const calOriginal = calInputs.map(el => el.value);
   const syncCalSave = () => {
     const changed = calInputs.some((el, i) => el.value !== calOriginal[i]);
@@ -1291,29 +1303,48 @@ function openCalSheet(id, focusPlatform){
   };
   calInputs.forEach(el => { el.addEventListener("input", syncCalSave); el.addEventListener("change", syncCalSave); });
   syncCalSave();
-  if (focusP && SCHED_ORDER.includes(focusP)){
-    const input = document.getElementById(`caltime-${id}-${focusP}`);
-    const row = document.getElementById(`calrow-${id}-${focusP}`);
-    if (row) row.scrollIntoView({block:"center"});
-    if (input) input.focus({preventScroll:true});
-  } else $("#calBack").focus({preventScroll:true});
+  const input = calInputs[0];
+  const row = document.getElementById(single ? `calrow-${id}-${single}` : `calrow-${id}-date`);
+  if (row) row.scrollIntoView({block:"center"});
+  if (input) input.focus({preventScroll:true}); else $("#calBack").focus({preventScroll:true});
 }
 async function saveCalTimes(id, onlyPlatform){
-  const targets = onlyPlatform ? [onlyPlatform] : SCHED_ORDER;
+  const v = schedVideos().find(x => x.id === id);
+  if (!v) return;
   const times = {};
-  for (const p of targets){
-    const el = document.getElementById(`caltime-${id}-${p}`);
-    if (el && el.value) times[p] = fromLocalInput(el.value);
+  if (onlyPlatform){
+    // Time only: keep the platform's existing date exactly as it was
+    // (fall back to the video's date, then today, if none was set).
+    const el = document.getElementById(`caltime-${id}-${onlyPlatform}`);
+    if (!el || !el.value){ toast("No time set — pick a time first.", true); return; }
+    const cur = (v.platforms[onlyPlatform]||{}).time;
+    const anyTime = SCHED_ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0];
+    const datePart = cur ? toLocalInput(cur).slice(0,10) : anyTime ? toLocalInput(anyTime).slice(0,10) : todayKey();
+    times[onlyPlatform] = fromLocalInput(`${datePart}T${el.value}`);
+  } else {
+    // Date only: move every not-yet-posted platform to the new date,
+    // each keeping its own time. Posted platforms never move.
+    const el = document.getElementById(`caldate-${id}`);
+    if (!el || !el.value){ toast("No date set — pick a date first.", true); return; }
+    for (const p of SCHED_ORDER){
+      if (effStatus(v,p) === "posted") continue;
+      const cur = (v.platforms[p]||{}).time;
+      if (cur) times[p] = fromLocalInput(`${el.value}T${toLocalInput(cur).slice(11,16)}`);
+    }
+    if (!Object.keys(times).length){ toast("No platform times set yet — set a time first, then the date can move.", true); return; }
   }
-  if (!Object.keys(times).length){ toast("No times set — pick a date and time first.", true); return; }
+  const targets = Object.keys(times);
   const ok = await saveScheduleChange(id, v => {
       v.platforms = v.platforms || {};
-      for (const p of targets) if (times[p]){
+      for (const p of targets){
+        if ((v.platforms[p]||{}).status === "posted") continue;
         v.platforms[p] = v.platforms[p] || {status:"scheduled", post_id:null, url:null};
         v.platforms[p].time = times[p];
       }
     }, "calstat-" + id,
-    `Saved. ${id} times are updated in the master schedule — run the scheduling script on your laptop to apply them on the platforms.`);
+    onlyPlatform
+      ? `Saved. ${id} ${P[onlyPlatform]} time is updated in the master schedule — run the scheduling script on your laptop to apply it.`
+      : `Saved. ${id} date is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
   if (ok){ closeCalSheet(); render(); }
 }
 
@@ -1945,6 +1976,7 @@ function viewWeek(){
       h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
     }
     const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+    const editFirst = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted").map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
     const see = WEEK_SEE === v.id;
     const editing = WEEK_EDIT === v.id && !allPosted;
     const thumb = videoThumb(v);
@@ -1956,11 +1988,11 @@ function viewWeek(){
     const preview = capPreview(cap);
     const hasMore = !allPosted || !!v.first_comment || cap.replace(/\s+/g," ").trim().length > 140 || /\n/.test(cap.trim());
     // Card tap does NOT open the editor (Noor rarely changes the schedule):
-    // pills link out, See more expands the caption, Edit is inside that,
-    // and times live behind the calendar icon at the top-right.
+    // pills link out / edit their own time, See more expands the caption,
+    // Edit is inside that, and the date label at the top-right edits the date.
     h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
       <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
-      <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="calbtn" data-cal="${esc(v.id)}" aria-label="Change schedule times for ${esc(v.title)}" onclick="openCalSheet('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`}</div>
+      <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
       <div class="small${allPosted ? " s-posted" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${allPosted ? "Posted everywhere" : SCHED_ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
         const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
@@ -1975,8 +2007,8 @@ function viewWeek(){
         const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
         const url = pillUrl(v,p,es);
         // Posted: open the post. Scheduled/library/failed/warning: tap
-        // the time itself to change it (existing calendar editor,
-        // focused on this platform; Facebook -> Instagram/Meta time).
+        // the time itself to change that platform's time only
+        // (Facebook -> Instagram/Meta time).
         if (es === "posted") return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`;
         const editLabel = `${label}, change time${p === "facebook" ? " (edits the Instagram/Meta time)" : ""}`;
         return `<button type="button" class="${cls} pill-edit" data-time-edit="${p}" onclick="openCalSheet('${v.id}','${p}')" aria-label="${esc(editLabel)}" title="${esc(editLabel)}">${inner}</button>`; }).join("")}</div>
@@ -1986,7 +2018,7 @@ function viewWeek(){
         <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
         <div class="capbtns"><button type="button" class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
         <div class="savestat" id="savestat-${v.id}"></div>
-        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Tap a scheduled time on the card (or the calendar icon) to change it.</div>`
+        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Tap a scheduled time to change that platform's time, or the date at the top-right to change the date.</div>`
         : see
         ? `<div class="captext full">${cap ? notifHtml(cap) : "No caption yet."}</div>
         ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
