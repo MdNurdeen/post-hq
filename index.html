@@ -101,12 +101,17 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 .slot{position:relative;padding:16px 0 20px}
 .slot .t{position:absolute;left:-76px;top:15px;width:56px;text-align:right;font:700 15px/1.25 var(--display);font-variant-numeric:tabular-nums}
 .slot .t small{display:block;margin-top:2px;font:500 11px var(--body);color:var(--faint)}
-.slot::before{content:"";position:absolute;left:-18px;top:20px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
-/* Today dot: green as it was before the pill-colour change (Noor, Dec 10
-   2026) — scheduled/posted groups green, never bright yellow; next-up
-   keeps its ink ring around the green fill; problem stays red */
-.slot.scheduled::before,.slot.posted::before{background:var(--ok);border-color:var(--ok)}
-.slot.next::before{border-color:var(--ink);background:var(--ok)}
+/* Dot centred exactly on the timeline (Noor, Dec 10 2026): line centre
+   is 63px (left:62px + 2px/2), slot starts at 76px, so a 12px dot at
+   left:-19px centres at 63px — same geometry as the red Now dot.
+   box-sizing must be explicit: *{box-sizing} does not reach ::before,
+   which made the old 10px+2px-border dot 14px wide and 2px off-line. */
+.slot::before{content:"";box-sizing:border-box;position:absolute;left:-19px;top:19px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--faint)}
+/* Dot colour = status (Noor, Dec 10 2026): posted green, scheduled
+   yellow, matching the pills; next-up keeps its ink ring; problem red */
+.slot.posted::before{background:var(--ok);border-color:var(--ok)}
+.slot.scheduled::before{background:#F2C230;border-color:#D9A400}
+.slot.next::before{border-color:var(--ink)}
 .slot.problem::before{background:var(--signal);border-color:var(--signal)}
 .slot .title{font-weight:600;line-height:1.4}
 /* Status pill sits beside the title (Noor, Dec 10 2026), not after the
