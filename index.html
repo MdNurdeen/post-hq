@@ -243,6 +243,7 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .notif.unread .nmsg{font-weight:600}
 .notif .nmsg{line-height:1.4;overflow-wrap:anywhere}
 .notif .ntime{font-size:12.5px;color:var(--soft);margin-top:2px}
+.notif .ncat{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-bottom:3px}
 </style>
 </head>
 <body>
@@ -344,6 +345,28 @@ function warnBanner(){
 }
 const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
 
+// ---------- broadcast announcements (notifications.json — the send sheet) ----------
+// Noor (or, later, the Post HQ server) adds an announcement to
+// notifications.json in the repo; every user's app reads it into the bell.
+// Read/cleared for announcements is per-device only (localStorage), so one
+// user deleting an announcement never affects anyone else. See NOTIFICATIONS.md.
+let BROADCAST = [];
+async function loadAnnouncements(){
+  try {
+    const r = await fetch("notifications.json?t=" + Date.now(), {cache:"no-store"});
+    if (!r.ok){ BROADCAST = []; }
+    else {
+      const doc = await r.json();
+      const now = Date.now();
+      BROADCAST = (Array.isArray(doc.announcements) ? doc.announcements : []).filter(a =>
+        a && a.id && a.message &&
+        (!a.audience || a.audience === "all") &&
+        (!a.expires_at || Date.parse(a.expires_at) > now));
+    }
+  } catch(e){ BROADCAST = []; }
+  updateBell();
+}
+
 // ---------- notifications (history + read/cleared state in schedule.json) ----------
 const notifIds = k => { try { return JSON.parse(store.get(k) || "[]"); } catch(e){ return []; } };
 // Read/cleared state is shared (schedule.json) with local fallback, by ID,
@@ -356,6 +379,16 @@ function notifications(){
     if (seen.has(id)) return; seen.add(id);
     out.push({id, at:n.at||null, severity:n.severity||"warning", message:n.message, title:n.title||"", platform:n.platform||""}); };
   if (SCHED && Array.isArray(SCHED.notifications)) SCHED.notifications.forEach(add);
+  // Broadcast announcements merge in, newest first with everything else.
+  // IDs are prefixed so they can never collide with personal notifications.
+  BROADCAST.forEach(a => { const id = "bc:" + a.id;
+    if (seen.has(id)) return; seen.add(id);
+    out.push({id, at:a.at||null, source:"broadcast",
+      severity:["info","success","warning","error"].includes(a.severity) ? a.severity : "info",
+      title:a.title||"", platform:"",
+      category:(typeof a.category === "string" ? a.category.trim().slice(0,24) : ""),
+      link:(typeof a.link === "string" && /^https?:\/\//.test(a.link)) ? a.link : "",
+      message:(a.title ? a.title + " — " : "") + a.message}); });
   // Active warnings also show here even if an older script wrote no history.
   schedWarnings().forEach(w => add({id:"warn|"+w.id+"|"+w.platform+"|"+w.warning, at:(SCHED&&SCHED.updated_at)||null,
     severity:"warning", title:w.title, platform:w.platform, message:w.title + " — " + w.warning}));
@@ -409,27 +442,30 @@ function openNotifs(){
     <button class="linkbtn" id="notifClear">Clear history</button>` : ""}
     <button class="linkbtn" id="notifClose">Close</button></div>
     ${list.length ? list.map(n => `<div class="notif sev-${esc(n.severity)}${read.has(n.id)?"":" unread"}">
-      <span class="dot"></span><div><div class="nmsg">${esc(n.message)}</div>
-      <div class="ntime">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div></div></div>`).join("")
-      : `<div class="empty">No notifications yet. Warnings from the scheduler will show up here.</div>`}
+      <span class="dot"></span><div>${n.category ? `<span class="ncat">${esc(n.category)}</span>` : ""}<div class="nmsg">${esc(n.message)}</div>
+      <div class="ntime">${n.at ? esc(fmtDay(n.at)) + " " + esc(fmtTime(n.at)) + " · " + esc(ago(n.at)) : ""}</div>
+      ${n.link ? `<div class="ntime"><a href="${esc(n.link)}" target="_blank" rel="noopener">Open</a></div>` : ""}</div></div>`).join("")
+      : `<div class="empty">No notifications yet. Announcements and scheduler warnings will show up here.</div>`}
   </div>`;
   document.body.appendChild(wrap);
   wrap.onclick = e => { if (e.target === wrap) closeNotifs(); };
   $("#notifClose").onclick = closeNotifs;
   const ra = $("#notifReadAll"); if (ra) ra.onclick = () => {
     const ids = list.map(n=>n.id);
+    const personal = ids.filter(id => !id.startsWith("bc:"));
     store.set("phq_notif_read", JSON.stringify([...new Set([...notifIds("phq_notif_read"), ...ids])].slice(-200)));
-    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), ...ids])].slice(-200);
-    updateBell(); openNotifs(); syncNotifStateShared(ids, []); };
+    if (SCHED) SCHED.notifications_read = [...new Set([...(Array.isArray(SCHED.notifications_read) ? SCHED.notifications_read : []), ...personal])].slice(-200);
+    updateBell(); openNotifs(); syncNotifStateShared(personal, []); };
   const cl = $("#notifClear"); if (cl) cl.onclick = () => {
     if (!confirm("Clear notification history?")) return;
     const ids = list.map(n=>n.id);
+    const personal = ids.filter(id => !id.startsWith("bc:"));
     store.set("phq_notif_cleared", JSON.stringify([...new Set([...notifIds("phq_notif_cleared"), ...ids])].slice(-200)));
     if (SCHED){
-      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), ...ids])].slice(-200);
-      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => !ids.includes(n.id));
+      SCHED.notifications_cleared = [...new Set([...(Array.isArray(SCHED.notifications_cleared) ? SCHED.notifications_cleared : []), ...personal])].slice(-200);
+      SCHED.notifications = (Array.isArray(SCHED.notifications) ? SCHED.notifications : []).filter(n => !personal.includes(n.id));
     }
-    updateBell(); openNotifs(); syncNotifStateShared([], ids); };
+    updateBell(); openNotifs(); syncNotifStateShared([], personal); };
 }
 const schedEarliest = v => ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
 function schedIdFor(text){
@@ -590,7 +626,7 @@ async function tryUnlock(pw, remember){
   try {
     await loadData();
     if (remember) store.set("phq_pw", pw);
-    loadVault(); loadSchedule();
+    loadVault(); loadSchedule(); loadAnnouncements();
     $("#lock").classList.add("hidden"); $("#app").classList.remove("hidden");
   } catch(e){
     PASSWORD = null;
@@ -611,6 +647,7 @@ function toast(msg, bad){
 
 // ---------- refresh via GitHub Actions ----------
 async function refresh(quietArg){
+  loadAnnouncements(); // fresh announcements on every manual refresh
   const quiet = quietArg === true; // auto-refresh: same logic, no toasts / no Settings yank
   const token = store.get("phq_token"), repo = repoInfo();
   const btn = $("#refreshBtn");
