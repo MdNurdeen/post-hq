@@ -27,6 +27,14 @@ from lockbox import lock, unlock  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 CFG = json.loads((ROOT / "config.json").read_text())
+# Account identifiers are private: they come from Actions secrets, not this
+# public repo. config.json in the repo is only a blank template.
+for _b in CFG.get("brands", []):
+    if os.environ.get("BRAND_NAME"): _b["name"] = os.environ["BRAND_NAME"]
+    _b.setdefault("youtube", {})["channel_id"] = os.environ.get("YT_CHANNEL_ID") or _b["youtube"].get("channel_id", "")
+    _b.setdefault("instagram", {})["ig_user_id"] = os.environ.get("IG_USER_ID") or _b["instagram"].get("ig_user_id", "")
+    _b["instagram"]["username"] = os.environ.get("IG_USERNAME") or _b["instagram"].get("username", "")
+    _b.setdefault("facebook", {})["page_id"] = os.environ.get("FB_PAGE_ID") or _b["facebook"].get("page_id", "")
 SECRETS = json.loads(os.environ.get("SECRETS_JSON") or "{}")
 TIMEOUT = 30
 NOW = datetime.now(timezone.utc)
@@ -224,7 +232,7 @@ def instagram(cfg, meta):
 # ---------------- Facebook ----------------
 
 def facebook(cfg):
-    """People Tells Facebook Page, read-only via a Page access token.
+    """Facebook Page, read-only via a Page access token.
 
     Mirrors instagram()'s output shape ({ok, account, posts, comments}) so
     the app needs no special casing. Views come from post insights when
@@ -417,7 +425,7 @@ def demo_data():
                           "views": v, "likes": int(v * random.uniform(.04, .09)),
                           "comments": random.randint(3, 60), "shares": random.randint(2, 80) if p == "tiktok" else None})
         plat[p] = {"ok": True, "posts": posts,
-                   "account": {"name": "People Tells" if p == "youtube" else "@peopletells",
+                   "account": {"name": b["name"] if p == "youtube" else "@" + (b.get("instagram", {}).get("username") or "account"),
                                "followers": {"youtube": 1840, "instagram": 3120, "tiktok": 5410}[p],
                                "posts": len(posts), "url": "#"}}
     plat["youtube"]["comments"] = [
@@ -473,7 +481,7 @@ def main():
                     plats[p] = fn()
                 except Exception as e:
                     plats[p] = {"ok": False, "error": str(e)[:300]}
-                    print(f"[{b['name']}] {p} failed: {e}", file=sys.stderr)
+                    print(f"{p} failed: {e}", file=sys.stderr)
             items = []
             sp = DATA / "schedule.enc"
             if sp.exists():
@@ -484,7 +492,7 @@ def main():
                     warnings.append(f"Couldn't read schedule from the Mac: {e}")
         brands_out.append({"name": b["name"], "platforms": plats, "schedule": merge_schedule(items, plats)})
         for p, d in plats.items():
-            print(f"[{b['name']}] {p}: {'ok, ' + str(len(d.get('posts', []))) + ' posts' if d.get('ok') else d.get('error')}")
+            print(f"{p}: {'ok, ' + str(len(d.get('posts', []))) + ' posts' if d.get('ok') else d.get('error')}")
 
     out = {"generated_at": iso(NOW), "timezone": CFG.get("timezone", "America/Halifax"),
            "brands": brands_out, "warnings": warnings, "demo": demo}
