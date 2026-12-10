@@ -213,6 +213,21 @@ nav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--soft);margin-top:12px;font-weight:500}
 @media (prefers-reduced-motion: reduce){ .refresh.busy svg{animation:none} }
 
+/* follower growth graph (tap a follower card) */
+.trio > button{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--pc) 10%,var(--surface));text-align:left;width:100%;color:inherit;position:relative}
+.trio > button .chev{position:absolute;top:8px;right:10px;color:var(--faint);font-size:13px;transition:transform .2s}
+.trio > button[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.trio > button[aria-expanded="true"]{outline:2px solid var(--pc);outline-offset:-2px}
+.fgraph{margin-top:8px;padding:14px 16px;border-radius:16px;background:color-mix(in srgb,var(--pc) 7%,var(--surface));border:1px solid var(--line)}
+.fgraph.t-youtube{--pc:var(--yt)} .fgraph.t-instagram{--pc:var(--ig)} .fgraph.t-tiktok{--pc:var(--tt)}
+.fgraph .fhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fgraph .fhead .num{font-size:24px}
+.fgraph .delta{font-size:13px;font-weight:700}
+.fgraph .delta.up{color:var(--ok)} .fgraph .delta.down{color:var(--signal)} .fgraph .delta.flat{color:var(--soft)}
+.fgraph svg{width:100%;height:auto;display:block;margin-top:8px}
+.fgraph .axis{font-size:11px;fill:var(--faint)}
+.fgraph .fnote{font-size:13px;color:var(--soft);margin-top:6px}
+
 /* notifications */
 .bell{position:relative;width:42px;height:42px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink)}
 .bell svg{width:20px;height:20px}
@@ -529,6 +544,7 @@ async function loadData(text){
     text = await r.text();
   }
   DATA = await unlockBox(text, PASSWORD);
+  recordFollowers();
   render();
 }
 
@@ -647,6 +663,133 @@ function shareBar(parts){
   return `<div class="share" role="img" aria-label="${parts.map(x=>`${P[x.p]} ${fmtN(x.v)}`).join(", ")}">${parts.filter(x=>x.v).map(x => `<i style="width:${(x.v/total*100).toFixed(1)}%;background:var(--${x.p==="youtube"?"yt":x.p==="instagram"?"ig":"tt"})"></i>`).join("")}</div>`;
 }
 
+// ---------- follower growth history ----------
+// Noor (Dec 10 2026): tap a follower card, see a graph of the count over
+// time. History is shared in schedule.json (follower_history) so every
+// device sees the same graph; this device also keeps a local copy and
+// merges the two. The laptop scheduler carries the field forward on sync.
+// Seed points are real recorded counts (Dec 7-9 2026 readings); live
+// points are appended on every refresh, deduped (new point only when the
+// count changed or the last point is over an hour old), capped at 500.
+let FGRAPH = null;
+const FHIST_SEED = {
+  youtube:   [{at:"2026-12-07T12:00:00-04:00",count:50},{at:"2026-12-08T08:00:00-04:00",count:50},{at:"2026-12-09T12:00:00-04:00",count:51}],
+  instagram: [{at:"2026-12-07T12:00:00-04:00",count:821},{at:"2026-12-08T08:00:00-04:00",count:845},{at:"2026-12-09T12:00:00-04:00",count:874}],
+  tiktok:    [{at:"2026-12-07T12:00:00-04:00",count:31},{at:"2026-12-08T08:00:00-04:00",count:33},{at:"2026-12-09T12:00:00-04:00",count:34}]
+};
+const fhClean = list => (Array.isArray(list) ? list : [])
+  .filter(x => x && x.at && Number.isFinite(+x.count) && !isNaN(Date.parse(x.at)))
+  .map(x => ({at:new Date(x.at).toISOString(), count:+x.count}));
+function fhMerge(...lists){
+  const byKey = new Map();
+  for (const list of lists) for (const pt of fhClean(list)) byKey.set(pt.at + "|" + pt.count, pt);
+  return [...byKey.values()].sort((a,b) => a.at.localeCompare(b.at)).slice(-500);
+}
+function fhLocal(){
+  try { return JSON.parse(store.get("phq_follower_history") || "{}"); } catch(e){ return {}; }
+}
+function followerHistory(p){
+  const shared = (SCHED && SCHED.follower_history) || {};
+  return fhMerge(FHIST_SEED[p], shared[p], fhLocal()[p]);
+}
+function currentFollowers(p){
+  const d = (brand().platforms[p]) || {};
+  if (d.ok && d.account && d.account.followers != null) return +d.account.followers;
+  if (p === "tiktok" && typeof TT !== "undefined" && TT.user && TT.user.follower_count != null) return +TT.user.follower_count;
+  return null;
+}
+let FH_SYNCING = false;
+function recordFollowers(){
+  if (!DATA) return;
+  const local = fhLocal(); let changed = false;
+  for (const p of ORDER){
+    const count = currentFollowers(p);
+    if (count == null || !Number.isFinite(count)) continue;
+    const hist = followerHistory(p), last = hist[hist.length-1];
+    if (last && last.count === count && Date.now() - Date.parse(last.at) < 3600e3) continue;
+    local[p] = fhMerge(hist, [{at:new Date().toISOString(), count}]);
+    changed = true;
+  }
+  if (changed){
+    store.set("phq_follower_history", JSON.stringify(local));
+    fhSyncShared();
+  }
+}
+// Push merged history into schedule.json on GitHub (throttled: at most one
+// write per 30 min; merges into the freshest online copy so schedule edits
+// and notifications are never clobbered). Silent on failure — the local
+// copy still drives the graph on this device.
+async function fhSyncShared(){
+  if (FH_SYNCING) return;
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo) return;
+  const lastSync = +(store.get("phq_fh_synced") || 0);
+  if (Date.now() - lastSync < 1800e3) return;
+  FH_SYNCING = true;
+  try {
+    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+    for (let attempt = 0; attempt < 2; attempt++){
+      const cur = await gh("/contents/schedule.json");
+      if (!cur.ok) return;
+      const meta = await cur.json();
+      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
+      const before = JSON.stringify(doc.follower_history || {});
+      doc.follower_history = doc.follower_history || {};
+      for (const p of ORDER) doc.follower_history[p] = followerHistory(p);
+      if (JSON.stringify(doc.follower_history) === before){ store.set("phq_fh_synced", String(Date.now())); return; }
+      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: follower history", content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
+      if (r.ok){ SCHED = doc; store.set("phq_fh_synced", String(Date.now())); return; }
+      if (r.status !== 409) return; // changed under us: re-read and retry once
+    }
+  } catch(e){} finally { FH_SYNCING = false; }
+}
+function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(); }
+function fhDelta(pts, ms, label){
+  if (pts.length < 2) return "";
+  const latest = pts[pts.length-1], cutoff = Date.parse(latest.at) - ms;
+  let base = null;
+  for (const pt of pts) if (Date.parse(pt.at) <= cutoff) base = pt;
+  const since = base ? label : "since " + new Date(pts[0].at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
+  if (!base) base = pts[0];
+  const d = latest.count - base.count;
+  const cls = d > 0 ? "up" : d < 0 ? "down" : "flat";
+  const sign = d > 0 ? "+" : "";
+  return `<span class="delta ${cls}">${sign}${d} ${since}</span>`;
+}
+function followerGraph(p){
+  const pts = followerHistory(p);
+  const cur = currentFollowers(p);
+  const latest = cur != null ? cur : (pts.length ? pts[pts.length-1].count : null);
+  let h = `<div class="fgraph t-${p}" role="region" aria-label="${P[p]} follower growth">
+    <div class="fhead">${pf(p)}<span class="num">${latest == null ? "–" : fmtN(latest)}</span><span class="small">followers</span>
+    ${fhDelta(pts, 864e5, "in 24h")}${fhDelta(pts, 7*864e5, "this week")}</div>`;
+  if (pts.length < 2){
+    h += `<div class="fnote">History starts today — the graph grows as the numbers update.</div></div>`;
+    return h;
+  }
+  const W = 320, H = 140, padL = 34, padR = 10, padT = 12, padB = 22;
+  const t0 = Date.parse(pts[0].at), t1 = Math.max(Date.parse(pts[pts.length-1].at), t0 + 3600e3);
+  let lo = Math.min(...pts.map(x => x.count)), hi = Math.max(...pts.map(x => x.count));
+  if (hi === lo){ hi += 1; lo = Math.max(0, lo - 1); }
+  const pad = (hi - lo) * 0.15; hi += pad; lo = Math.max(0, lo - pad);
+  const X = at => padL + (Date.parse(at) - t0) / (t1 - t0) * (W - padL - padR);
+  const Y = c => padT + (1 - (c - lo) / (hi - lo)) * (H - padT - padB);
+  const line = pts.map(pt => `${X(pt.at).toFixed(1)},${Y(pt.count).toFixed(1)}`).join(" ");
+  const area = `${padL},${H-padB} ${line} ${(W-padR).toFixed(1)},${H-padB}`;
+  const fmtD = at => new Date(at).toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:tz()});
+  h += `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${P[p]} followers from ${pts[0].count} to ${pts[pts.length-1].count}">
+    <polygon points="${area}" fill="var(--pc)" opacity="0.14"/>
+    <polyline points="${line}" fill="none" stroke="var(--pc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map(pt => `<circle cx="${X(pt.at).toFixed(1)}" cy="${Y(pt.count).toFixed(1)}" r="3.5" fill="var(--pc)"><title>${fmtD(pt.at)} ${fmtTime(pt.at)} — ${pt.count} followers</title></circle>`).join("")}
+    <text class="axis" x="${padL-4}" y="${Y(pts.reduce((m,x)=>Math.max(m,x.count),0))+3}" text-anchor="end">${fmtN(Math.max(...pts.map(x=>x.count)))}</text>
+    <text class="axis" x="${padL-4}" y="${Y(pts.reduce((m,x)=>Math.min(m,x.count),Infinity))+3}" text-anchor="end">${fmtN(Math.min(...pts.map(x=>x.count)))}</text>
+    <text class="axis" x="${padL}" y="${H-6}">${fmtD(pts[0].at)}</text>
+    <text class="axis" x="${W-padR}" y="${H-6}" text-anchor="end">${fmtD(pts[pts.length-1].at)}</text>
+  </svg>
+  <div class="fnote">${pts[0].count} → ${pts[pts.length-1].count} followers since ${fmtD(pts[0].at)}. Tap a dot for its date and count.</div></div>`;
+  return h;
+}
+
 // ---------- views ----------
 function slotRow(s, cls){
   const t = new Date(s.time);
@@ -740,7 +883,8 @@ function viewToday(){
     ? TT.videos.filter(x => x.create_time && new Date(x.create_time*1000).toISOString() >= weekAgo).reduce((n,x) => n + (x.view_count||0), 0)
     : ((b.platforms[p]||{}).posts||[]).filter(x => (x.published_at||"") >= weekAgo).reduce((n,x) => n + (x.views||0), 0)}));
   h += `<h2>Followers</h2><div class="trio">${ORDER.map(p => { const d = b.platforms[p]||{};
-      return `<div class="t-${p}">${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}</div>`; }).join("")}</div>`;
+      return `<button type="button" class="t-${p}" aria-expanded="${FGRAPH===p}" aria-label="${P[p]} follower growth graph" onclick="toggleFGraph('${p}')"><span class="chev" aria-hidden="true">▾</span>${pf(p)}${d.ok ? `<span class="num">${fmtN(d.account?.followers)}</span>` : (p === "tiktok" && TT.user) ? `<span class="num">${fmtN(TT.user.follower_count)}</span>` : `<span class="off">${p === "tiktok" ? "Connect TikTok" : "Not connected"}</span>`}</button>`; }).join("")}</div>`;
+  if (FGRAPH) h += followerGraph(FGRAPH);
   const total7 = recent.reduce((n,x) => n + x.v, 0);
   h += `<h2>Views, last 7 days</h2><div class="panel"><span class="num" style="font-size:34px">${fmtN(total7)}</span>
       ${shareBar(recent)}<div class="legend">${recent.filter(x => (b.platforms[x.p]||{}).ok || (x.p === "tiktok" && TT.user)).map(x => `<span class="pf pf-${x.p}"><i></i>${P[x.p]} ${fmtN(x.v)}</span>`).join("")}</div></div>`;
@@ -1026,6 +1170,7 @@ async function loadTikTok(retried){
     return;
   }
   TT.busy = false;
+  recordFollowers();
   if (DATA && !isEditing()) render(); else if (DATA) PENDING_RENDER = true;
 }
 async function handleTikTokReturn(){
