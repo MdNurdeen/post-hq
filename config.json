@@ -12,6 +12,10 @@
         "ig_user_id": "17841457040577718",
         "username": "people_tells"
       },
+      "facebook": {
+        "token_secret": "FB_PAGE_TOKEN_PEOPLE_TELLS",
+        "page_id": "1413307405199790"
+      },
       "tiktok": {
         "enabled": false,
         "client_key_secret": "TIKTOK_CLIENT_KEY",

@@ -3,7 +3,7 @@
 Your phone dashboard for People Tells (and later your other channels): what posted today, what's next, views, likes, comments, and a Refresh button.
 
 - **Phone app**: `index.html`, hosted free on GitHub Pages.
-- **Numbers**: `fetch/fetch_stats.py`, run free by GitHub Actions every hour and when you tap Refresh. It only *reads* from YouTube, Instagram and TikTok.
+- **Numbers**: `fetch/fetch_stats.py`, run free by GitHub Actions every hour and when you tap Refresh. It only *reads* from YouTube, Instagram, Facebook and TikTok.
 - **Schedule**: the Mac's weekly scheduler sends the week's plan with `tools/push_schedule.py`.
 - **Privacy**: the repo is public (free Pages), so all data files are locked with your dashboard password. Logins and keys live in GitHub's private Actions secrets, never in the page.
 
@@ -20,6 +20,7 @@ Repo → Settings → Secrets and variables → Actions → New repository secre
 | `DASHBOARD_PASSWORD` | The password you'll type on your phone. |
 | `YT_API_KEY` | Google Cloud → APIs & Services → enable **YouTube Data API v3** → Credentials → Create **API key**. |
 | `IG_TOKEN_PEOPLE_TELLS` | Instagram long-lived token (Meta app, *Instagram API with Instagram Login*, scope `instagram_business_basic`). Business or Creator account. |
+| `FB_PAGE_TOKEN_PEOPLE_TELLS` | Facebook Page access token for the People Tells Page (Meta app, scopes `pages_show_list`, `pages_read_engagement`). Page ID lives in `config.json` → `facebook.page_id`. |
 | `GH_SECRETS_TOKEN` | Lets the job renew the Instagram token by itself every week. Fine-grained GitHub token, this repo only, permission **Secrets: Read and write**. |
 
 Then put the People Tells **YouTube channel ID** (starts with `UC`, from YouTube Studio → Settings → Channel → Advanced) into `config.json` → `youtube.channel_id`.
