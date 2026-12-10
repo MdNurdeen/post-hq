@@ -238,6 +238,25 @@ a.pill-link{min-height:34px;padding:5px 10px}
   .wid .idchip{font-size:8.5px}
 }
 
+/* Seamless caption (Noor, Dec 10): See more expands the SAME caption
+   downward in place -- same spot, same type, no separate boxed section.
+   Edit keeps that exact look: borderless, transparent, only a faint
+   tint + underline while focused. Preview/full/edit share one type style
+   so nothing jumps. */
+.capwrap{margin-top:10px;min-width:0}
+.capwrap:not(:has(.captext,.capedit,.seemore)){display:none}
+.captext{font-size:13px;line-height:1.5;color:var(--soft);overflow-wrap:anywhere}
+.captext.full{white-space:pre-wrap}
+.fclabel{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);margin:13px 0 3px}
+.capmeta{font-size:12px;color:var(--faint);margin-top:11px;overflow-wrap:anywhere;line-height:1.5}
+.capedit{display:block;width:100%;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:6px;background:transparent;resize:none;overflow:hidden;outline:none;font:400 13px/1.5 var(--body);color:var(--soft);overflow-wrap:anywhere;field-sizing:content;transition:background .15s ease,box-shadow .15s ease}
+.capedit:focus{background:color-mix(in srgb,var(--ink) 4%,transparent);box-shadow:0 0 0 5px color-mix(in srgb,var(--ink) 4%,transparent),inset 0 -1px 0 var(--line)}
+.capedit::placeholder{color:var(--faint)}
+.capbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.caphint{margin-top:9px}
+.wcard.cap-anim{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.capedit{transition:none}}
+
 /* comments */
 .chips{display:flex;gap:4px;overflow-x:auto;margin:0 0 14px;padding:4px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:14px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -789,9 +808,40 @@ async function saveScheduleChange(id, mutate, statId, successMsg){
     throw new Error("schedule.json kept changing under us — tap Save again");
   } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); return false; }
 }
-function toggleSee(id){ WEEK_SEE = WEEK_SEE === id ? null : id; if (WEEK_SEE !== id && WEEK_EDIT === id) WEEK_EDIT = null; render(); }
-function startEdit(id){ WEEK_SEE = id; WEEK_EDIT = id; render(); const el = document.getElementById("cap-" + id); if (el) el.focus({preventScroll:true}); }
-function cancelEdit(id){ WEEK_EDIT = null; render(); }
+// Seamless caption: expanding/editing happens inside the same card, in
+// the caption's own spot. render() rebuilds the card, so animate the
+// card's height from old to new -- the caption grows downward in place
+// instead of a separate section appearing.
+function autoGrow(el){ if (!el) return; el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+function renderCardAnimated(id, after){
+  const sel = `.wcard[data-vid="${CSS.escape(id)}"]`;
+  const before = document.querySelector(sel);
+  const oldH = before ? before.getBoundingClientRect().height : 0;
+  render();
+  if (after) after();
+  const card = document.querySelector(sel);
+  if (!card || !oldH || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const newH = card.getBoundingClientRect().height;
+  if (Math.abs(newH - oldH) < 2) return;
+  card.classList.add("cap-anim");
+  const anim = card.animate([{height: oldH + "px"}, {height: newH + "px"}], {duration: 260, easing: "ease"});
+  anim.onfinish = anim.oncancel = () => card.classList.remove("cap-anim");
+}
+function toggleSee(id){
+  WEEK_SEE = WEEK_SEE === id ? null : id;
+  if (WEEK_SEE !== id && WEEK_EDIT === id) WEEK_EDIT = null;
+  renderCardAnimated(id);
+}
+function startEdit(id){
+  WEEK_SEE = id; WEEK_EDIT = id;
+  renderCardAnimated(id, () => {
+    autoGrow(document.getElementById("cap-" + id));
+    autoGrow(document.getElementById("fc-" + id));
+    const el = document.getElementById("cap-" + id);
+    if (el) el.focus({preventScroll:true});
+  });
+}
+function cancelEdit(id){ WEEK_EDIT = null; renderCardAnimated(id); }
 async function saveCaptionEdit(id){
   const capEl = document.getElementById("cap-" + id), fcEl = document.getElementById("fc-" + id);
   if (!capEl || !fcEl) return;
@@ -799,7 +849,7 @@ async function saveCaptionEdit(id){
   const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
     "savestat-" + id,
     `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
-  if (ok){ WEEK_EDIT = null; render(); }
+  if (ok){ WEEK_EDIT = null; renderCardAnimated(id); }
 }
 // Calendar sheet: platform times live behind the calendar icon (top-right
 // of the card), not at the bottom of the caption editor. Full-screen with
@@ -1481,7 +1531,7 @@ function viewWeek(){
     // Card tap does NOT open the editor (Noor rarely changes the schedule):
     // pills link out, See more expands the caption, Edit is inside that,
     // and times live behind the calendar icon at the top-right.
-    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${see ? " open" : ""}">
+    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
       <div class="wthumbcol">${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="calbtn" data-cal="${esc(v.id)}" aria-label="Change schedule times for ${esc(v.title)}" onclick="openCalSheet('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>`}</div>
       <div class="small${allPosted ? " s-posted" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
@@ -1491,19 +1541,20 @@ function viewWeek(){
         const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
         const url = pillUrl(v,p,es);
         return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
-      ${preview ? `<div class="small capprev">${esc(preview)}</div>` : ""}
-      ${hasMore ? `<button type="button" class="seemore" aria-expanded="${see}" onclick="toggleSee('${v.id}')">${see ? "See less" : "See more"}</button>` : ""}</div></article>`;
-    if (see) h += `<div class="wdetail">
-      <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
-      ${editing ? `<label>Caption</label><textarea id="cap-${v.id}" rows="6">${esc(cap)}</textarea>
-      <label>First comment</label><textarea id="fc-${v.id}" rows="2">${esc(v.first_comment || "")}</textarea>
-      <div class="btns" style="margin-top:14px"><button class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
-      <div class="savestat" id="savestat-${v.id}"></div>
-      <div class="small">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Times are behind the calendar icon on the card.</div>`
-      : `<label>Caption</label><div class="fullcap">${cap ? notifHtml(cap) : "<span class=\"small\">No caption yet.</span>"}</div>
-      ${v.first_comment ? `<label>First comment</label><div class="fullcap">${notifHtml(v.first_comment)}</div>` : ""}
-      ${allPosted ? "" : `<div class="btns" style="margin-top:14px"><button class="btn quiet small" onclick="startEdit('${v.id}')">Edit</button></div>`}`}
-      </div>`;
+      <div class="capwrap">${editing
+        ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(cap)}</textarea>
+        <div class="fclabel">First comment</div>
+        <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
+        <div class="capbtns"><button type="button" class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
+        <div class="savestat" id="savestat-${v.id}"></div>
+        <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Times are behind the calendar icon on the card.</div>`
+        : see
+        ? `<div class="captext full">${cap ? notifHtml(cap) : "No caption yet."}</div>
+        ${v.first_comment ? `<div class="fclabel">First comment</div><div class="captext full">${notifHtml(v.first_comment)}</div>` : ""}
+        <div class="capmeta">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
+        ${allPosted ? "" : `<div class="capbtns"><button type="button" class="btn quiet small" onclick="startEdit('${v.id}')">Edit</button></div>`}`
+        : preview ? `<div class="captext">${esc(preview)}</div>` : ""}
+      ${hasMore && !editing ? `<button type="button" class="seemore" aria-expanded="${see}" onclick="toggleSee('${v.id}')">${see ? "See less" : "See more"}</button>` : ""}</div></div></article>`;
   }
   return h;
 }
