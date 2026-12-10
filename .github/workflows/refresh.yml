@@ -26,6 +26,11 @@ jobs:
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          BRAND_NAME: ${{ secrets.BRAND_NAME }}
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USERNAME: ${{ secrets.IG_USERNAME }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           IG_TOKEN_PEOPLE_TELLS: ${{ secrets.IG_TOKEN_PEOPLE_TELLS }}
           FB_PAGE_TOKEN_PEOPLE_TELLS: ${{ secrets.FB_PAGE_TOKEN_PEOPLE_TELLS }}
           GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
