@@ -238,14 +238,27 @@ def facebook(cfg):
     base = "https://graph.facebook.com"
     ver = cfg.get("api_version", "v21.0")
 
-    def get(path, **params):
-        r = requests.get(f"{base}/{ver}/{path}", params={**params, "access_token": token}, timeout=TIMEOUT)
+    def get(path, tok=None, **params):
+        r = requests.get(f"{base}/{ver}/{path}",
+                         params={**params, "access_token": tok or token}, timeout=TIMEOUT)
         if r.status_code != 200:
             raise RuntimeError(f"Facebook {path}: {r.status_code} {r.text[:200]}")
         return r.json()
 
-    page = get(page_id, fields="name,fan_count,followers_count,link")
-    raw = get(f"{page_id}/posts", limit=30,
+    # The stored token is a system-user (user-type) token. /posts rejects
+    # user tokens ("User Access Token Is Not Supported", subcode 2069032),
+    # so exchange it for the Page access token first and use that below.
+    try:
+        page = get(page_id, fields="access_token,name,fan_count,followers_count,link")
+    except Exception as e:
+        return {"ok": False, "error": f"Facebook Page token exchange failed: {e}"}
+    page_token = page.get("access_token")
+    if not page_token:
+        return {"ok": False, "error": "Facebook Page token exchange failed: "
+                                      "no access_token in Page response "
+                                      "(system user may lack Page access)."}
+    token = page_token
+    raw = get(f"{page_id}/published_posts", limit=30,
               fields="id,message,created_time,permalink_url,full_picture,shares,"
                      "reactions.summary(true).limit(0),comments.summary(true).limit(0)").get("data", [])
     posts, comments = [], []
