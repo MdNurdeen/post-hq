@@ -138,7 +138,16 @@ h2{font:700 20px/1.2 var(--display);letter-spacing:-.01em;margin:30px 0 10px}
 @media (prefers-color-scheme: dark){.idchip{background:#8FA8F5;color:#10152A}}
 .wcard.today{border:2px solid #18203A}
 @media (prefers-color-scheme: dark){.wcard.today{border-color:#8FA8F5}}
-.wcard.done{opacity:.62}
+.wcard.done{opacity:1;cursor:default}
+.wthumb-empty{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--yt) 22%,var(--surface)),color-mix(in srgb,var(--ig) 18%,var(--surface)))}
+.wthumb-empty span{font:800 34px var(--display);color:var(--ink);opacity:.72}
+a.wthumb-link{display:block;text-decoration:none}
+a.pill{text-decoration:none}
+.pill-link{cursor:pointer;padding:5px 9px}
+.pill-link:hover{text-decoration:underline}
+.wcard .title a{text-decoration:none}
+.wcard .title a:hover{text-decoration:underline}
+.ext{font-size:12px;color:var(--soft);font-weight:600}
 .pill.posted{background:#E3F3E8;color:#1E6B3A}
 .pill.failed{background:#FBE3E1;color:#A3271F}
 .pill.warn{background:#FDF0D5;color:#8A5A00}
@@ -1165,6 +1174,50 @@ function weekChips(counts){ return `<div class="chips">${[["posted","Posted"],["
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
 function effStatus(v, p){ if ((v.platforms[p]||{}).status === "posted") return "posted"; if (livePer(v)[p]) return "posted"; return (v.platforms[p]||{}).status || ""; }
+// Posted-video links/thumbnails: schedule rows do not always carry URLs or a
+// thumbnail (She Begged Him to Open Up had neither), so fall back to live
+// story data, IDs already in the row, and this small known-links map.
+const KNOWN_VIDEO_LINKS = {
+  "she begged him to open up": {
+    youtube:"https://youtube.com/shorts/xTq72OUz1NY",
+    instagram:"https://www.instagram.com/people_tells/reel/DgvthjkzK_i/",
+    tiktok:"https://www.tiktok.com/@people.tells/video/7717448094647995649"},
+  "like a brother": {
+    youtube:"https://youtube.com/shorts/to31XhUiTT4",
+    instagram:"https://www.instagram.com/people_tells/reel/Dgua_Fdzyxc/",
+    tiktok:"https://www.tiktok.com/@people.tells/video/7717409107266899221"}
+};
+function liveStory(v){ if (!DATA) return null; return stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id) || null; }
+function platformUrl(v, p){
+  const s = (v.platforms||{})[p] || {};
+  if (/^https?:\/\//.test(s.url||"")) return s.url;
+  const live = livePer(v)[p];
+  if (live && /^https?:\/\//.test(live.url||"")) return live.url;
+  const known = (KNOWN_VIDEO_LINKS[norm(v.title)]||{})[p];
+  if (known) return known;
+  const id = String(s.post_id || s.video_id || s.youtube_id || "").trim();
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) return "";
+  if (p === "youtube") return "https://youtube.com/shorts/" + id;
+  if (p === "instagram") return "https://www.instagram.com/reel/" + id + "/";
+  if (p === "tiktok" && /^\d+$/.test(id)) return "https://www.tiktok.com/@people.tells/video/" + id;
+  return "";
+}
+function youtubeId(v){
+  const s = (v.platforms||{}).youtube || {};
+  const direct = String(s.youtube_id || s.video_id || s.post_id || "").trim();
+  if (/^[A-Za-z0-9_-]{6,}$/.test(direct)) return direct;
+  const url = platformUrl(v, "youtube");
+  const m = url.match(/(?:shorts\/|watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : "";
+}
+function videoThumb(v){
+  if (v.thumbnail) return v.thumbnail;
+  const st = liveStory(v);
+  if (st && st.thumb) return st.thumb;
+  const id = youtubeId(v);
+  return id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : "";
+}
+
 function viewWeek(){
   const vids = schedVideos().slice().sort((a,b) => schedEarliest(a).localeCompare(schedEarliest(b)));
   if (!vids.length){
@@ -1192,14 +1245,22 @@ function viewWeek(){
     }
     const allPosted = ORDER.every(p => effStatus(v,p) === "posted");
     const open = WEEK_OPEN === v.id && !allPosted;
-    h += `<button class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${open ? " open" : ""}" ${allPosted ? "" : `onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()"`}>
-      <div><div class="wthumb" ${v.thumbnail ? `style="background-image:url('${esc(v.thumbnail)}')"` : ""}></div><div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
-      <div><div class="title">${esc(v.title)}</div>
+    const thumb = videoThumb(v);
+    const mainUrl = platformUrl(v, "youtube") || ORDER.map(p => platformUrl(v,p)).find(Boolean) || "";
+    const thumbHtml = thumb
+      ? `<div class="wthumb" style="background-image:url('${esc(thumb)}')"></div>`
+      : `<div class="wthumb wthumb-empty" aria-hidden="true"><span>${esc((v.title||"?").trim().charAt(0).toUpperCase() || "?")}</span></div>`;
+    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}${open ? " open" : ""}" ${allPosted ? "" : `role="button" tabindex="0" aria-expanded="${open}" onclick="WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();WEEK_OPEN=WEEK_OPEN==='${v.id}'?null:'${v.id}';render()}"`}>
+      <div>${mainUrl ? `<a class="wthumb-link" href="${esc(mainUrl)}" target="_blank" rel="noopener" aria-label="Open ${esc(v.title)}">${thumbHtml}</a>` : thumbHtml}<div style="margin-top:5px;text-align:center"><span class="idchip" style="margin-left:0">${esc(v.id)}</span></div></div>
+      <div><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>
       <div class="small" style="margin-top:3px">${allPosted ? "Posted everywhere" : ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p] || {};
         const es = effStatus(v,p); const warn = s.warning || es === "warning";
-        return `<span class="pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}">${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted ✓" : es === "scheduled" ? (s.verified ? "scheduled ✓ verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}</span>`; }).join("")}</div>
-      <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></button>`;
+        const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""} · ${warn ? "⚠ check" : es === "posted" ? "posted ✓" : es === "scheduled" ? (s.verified ? "scheduled ✓ verified" : "scheduled") : es === "failed" ? "failed ✕" : "not scheduled"}`;
+        const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " on" : ""}`;
+        const url = es === "posted" ? platformUrl(v,p) : "";
+        return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${label} ↗</a>` : `<span class="${cls}">${label}</span>`; }).join("")}</div>
+      <div class="small" style="margin-top:7px">${esc(firstLine(v.caption || ""))}</div></div></article>`;
     if (open) h += `<div class="wdetail">
       <div class="small">${esc(v.id)}${v.file ? " · " + esc(v.file) : ""}${v.youtube_title ? "<br>YouTube title: " + esc(v.youtube_title) : ""}</div>
       <label>Caption</label><textarea id="cap-${v.id}" rows="6">${esc(v.caption || "")}</textarea>
