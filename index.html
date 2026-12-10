@@ -626,7 +626,7 @@ const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram", facebook:"
 // Facebook pill mirrors the Instagram status (see effStatus).
 const ORDER = ["youtube","tiktok","instagram","facebook"];
 const SCHED_ORDER = ["youtube","tiktok","instagram"];
-const STATUS = {posted:"Posted", upcoming:"Scheduled", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
+const STATUS = {posted:"Posted", upcoming:"Scheduled", scheduled:"Scheduled", queued:"Not scheduled", warning:"Needs a check", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
   set(k,v){ try { localStorage.setItem(k,v); return localStorage.getItem(k) === v; } catch(e){ return false } },
@@ -635,6 +635,8 @@ const store = {
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 let SHOW_OLD = false, SHOW_KEYS = false; let DATA = null, PASSWORD = null, TAB = "today", BRAND = 0, CFILTER = "all", PFILTER = "all", WFILTER = "posted";
 let WEEK_SEE=null, WEEK_EDIT=null;
+const WEEK_DRAFTS = {}; // id -> {caption, first_comment} unsaved edits
+function editDraft(id, field, el){ WEEK_DRAFTS[id] = WEEK_DRAFTS[id] || {}; WEEK_DRAFTS[id][field] = el.value; }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN = n => n == null ? "–" : n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,"")+"M" : n >= 1e4 ? Math.round(n/1e3)+"K" : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,"")+"K" : String(n);
@@ -669,15 +671,96 @@ const norm = s => (s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,
 // Noor's laptop script, run once before the week starts (and again after any
 // Post HQ edit). The laptop does not need to stay awake for posts to go live.
 // This file is the one master plan the script applies. See SCHEDULE.md.
-let SCHED = null, SCHED_STATE = "loading";
+let SCHED = null, SCHED_STATE = "loading", SCHED_ENCRYPTED = false, SCHED_MIGRATING = false;
+let PENDING_RENDER = false;
+// Schedule privacy (Noor, Dec 10 2026): the master schedule used to be
+// schedule.json in plaintext in this PUBLIC repo — anyone finding the repo
+// could read upcoming titles, captions, first comments and post times.
+// The full document now lives encrypted in schedule.enc (same password
+// lockbox as dashboard.enc/vault.enc: PBKDF2 + AES-GCM). schedule.json
+// becomes a redacted stub with no videos/notifications/history. Readers
+// try schedule.enc first and fall back to a plaintext schedule.json only
+// for migration; the first app open/write after this update migrates it
+// automatically (needs the GitHub key already saved in the app). Old
+// plaintext copies remain in git history — that cannot be undone here.
+const SCHED_ENC_FILE = "schedule.enc";
+const schedStub = doc => ({version:1, timezone:(doc && doc.timezone) || "America/Halifax",
+  updated_at:(doc && doc.updated_at) || new Date().toISOString(), encrypted:true,
+  note:"Master schedule is encrypted in schedule.enc. Open Post HQ with the password to see it."});
+const isSchedStub = doc => !!(doc && doc.encrypted && !Array.isArray(doc.videos));
+async function fetchScheduleDoc(){
+  if (PASSWORD){
+    try {
+      const r = await fetch(SCHED_ENC_FILE + "?t=" + Date.now(), {cache:"no-store"});
+      if (r.ok) return {doc: await unlockBox(await r.text(), PASSWORD), encrypted:true};
+    } catch(e){ /* fall through to plaintext migration copy */ }
+  }
+  const r = await fetch("schedule.json?t=" + Date.now(), {cache:"no-store"});
+  if (!r.ok) return null;
+  const doc = await r.json();
+  if (isSchedStub(doc)) return null; // encrypted, but enc file unreachable
+  return {doc, encrypted:false};
+}
+// One read-modify-write path for every schedule writer (caption/time
+// edits, notification read/clear, follower history): always merge into
+// the freshest online copy, always write back ENCRYPTED, and replace any
+// plaintext schedule.json with the redacted stub. Retries on 409.
+async function updateScheduleDoc(mutator, message){
+  const token = store.get("phq_token"), repo = repoInfo();
+  if (!token || !repo) throw new Error("no GitHub key on this device. Add it in Settings (Update keys), then save again.");
+  if (!PASSWORD) throw new Error("Post HQ is locked — unlock it first, then save again.");
+  const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
+  const ghDoc = async file => {
+    const cur = await gh("/contents/" + file);
+    if (cur.status === 404) return null;
+    if (!cur.ok) throw new Error("GitHub said " + cur.status + " reading " + file);
+    const meta = await cur.json();
+    return {sha: meta.sha, text: new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,"")))};
+  };
+  for (let attempt = 0; attempt < 3; attempt++){
+    const enc = await ghDoc(SCHED_ENC_FILE);
+    let doc;
+    if (enc) doc = await unlockBox(enc.text, PASSWORD);
+    else {
+      const plain = await ghDoc("schedule.json");
+      doc = plain ? JSON.parse(plain.text) : {version:1, timezone:tz(), videos:[]};
+      if (isSchedStub(doc)) throw new Error("schedule is encrypted but schedule.enc could not be read");
+    }
+    mutator(doc);
+    doc.updated_at = new Date().toISOString();
+    const r = await gh("/contents/" + SCHED_ENC_FILE, {method:"PUT", body: JSON.stringify({message, content:b64utf8(await lockBox(doc, PASSWORD)), ...(enc ? {sha:enc.sha} : {})})});
+    if (r.status === 409) continue;
+    if (!r.ok) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
+    // Redact the public file. If this second write fails, the app still
+    // reads schedule.enc first and the next write retries the stub.
+    try {
+      const plain = await ghDoc("schedule.json");
+      const cur = plain ? JSON.parse(plain.text) : null;
+      if (!isSchedStub(cur))
+        await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: schedule is encrypted now (redacted stub)", content:b64utf8(JSON.stringify(schedStub(doc), null, 2) + "\n"), ...(plain ? {sha:plain.sha} : {})})});
+    } catch(e){}
+    SCHED = doc; SCHED_ENCRYPTED = true; SCHED_STATE = "ok";
+    return doc;
+  }
+  throw new Error("schedule kept changing under us — tap Save again");
+}
 async function loadSchedule(){
   try {
-    const r = await fetch("schedule.json?t=" + Date.now(), {cache:"no-store"});
-    if (!r.ok){ SCHED_STATE = "missing"; SCHED = null; }
-    else { SCHED = await r.json(); SCHED_STATE = "ok"; }
+    const got = await fetchScheduleDoc();
+    if (!got){ SCHED_STATE = "missing"; SCHED = null; SCHED_ENCRYPTED = false; }
+    else { SCHED = got.doc; SCHED_STATE = "ok"; SCHED_ENCRYPTED = got.encrypted; }
   } catch(e){ SCHED_STATE = "missing"; SCHED = null; }
   updateBell();
   if (DATA) render();
+  // One-time migration: plaintext master found + key saved -> encrypt it
+  // and redact schedule.json without Noor doing anything extra.
+  if (SCHED && !SCHED_ENCRYPTED && PASSWORD && store.get("phq_token") && !SCHED_MIGRATING){
+    SCHED_MIGRATING = true;
+    updateScheduleDoc(() => {}, "Post HQ: encrypt master schedule")
+      .then(() => { updateBell(); })
+      .catch(() => {})
+      .finally(() => { SCHED_MIGRATING = false; });
+  }
 }
 const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos : [];
 // Verify-after-schedule warnings (Dec 9 2026): script re-checks each
@@ -797,24 +880,16 @@ function updateBell(){
 // removed), so no refresh, reopen, or other device can resurrect or un-read
 // them. Local lists are the fallback if the write fails.
 async function syncNotifStateShared(readIds, clearIds){
-  const token = store.get("phq_token"), repo = repoInfo();
-  if (!token || !repo || (!readIds.length && !clearIds.length)) return;
+  if (!store.get("phq_token") || !repoInfo() || (!readIds.length && !clearIds.length)) return;
   try {
-    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    for (let attempt = 0; attempt < 2; attempt++){
-      const cur = await gh("/contents/schedule.json");
-      if (!cur.ok) return;
-      const meta = await cur.json();
-      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
+    await updateScheduleDoc(doc => {
       const cleared = new Set([...(Array.isArray(doc.notifications_cleared) ? doc.notifications_cleared : []), ...clearIds]);
       doc.notifications_cleared = [...cleared].slice(-200);
       doc.notifications_read = [...new Set([...(Array.isArray(doc.notifications_read) ? doc.notifications_read : []), ...readIds])].slice(-200);
       doc.notifications = (Array.isArray(doc.notifications) ? doc.notifications : [])
         .filter(n => !cleared.has(n.id || (n.video_id||"")+"|"+(n.platform||"")+"|"+n.message));
-      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: notification read/clear state", content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
-      if (r.ok){ SCHED = doc; updateBell(); return; }
-      if (r.status !== 409) return;
-    }
+    }, "Post HQ: notification read/clear state");
+    updateBell();
   } catch(e){}
 }
 // Message text: escape first, then turn line breaks into <br>.
@@ -1001,25 +1076,15 @@ const b64utf8 = str => { const bytes = new TextEncoder().encode(str); let bin = 
 async function saveScheduleChange(id, mutate, statId, successMsg){
   const stat = statId ? document.getElementById(statId) : null;
   const say = (msg, ok) => { if (stat){ stat.textContent = msg; stat.className = "savestat " + (ok ? "ok" : "bad"); } toast(msg, !ok); };
-  const token = store.get("phq_token"), repo = repoInfo();
-  if (!token || !repo){ say("Not saved: no GitHub key on this device. Add it in Settings (Update keys), then save again.", false); return false; }
+  if (!store.get("phq_token") || !repoInfo()){ say("Not saved: no GitHub key on this device. Add it in Settings (Update keys), then save again.", false); return false; }
   say("Saving to the master schedule…", true);
   try {
-    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    for (let attempt = 0; attempt < 2; attempt++){
-      const cur = await gh("/contents/schedule.json");
-      if (!cur.ok) throw new Error("GitHub said " + cur.status + " reading schedule.json");
-      const meta = await cur.json();
-      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
+    await updateScheduleDoc(doc => {
       const v = (Array.isArray(doc.videos) ? doc.videos : []).find(x => x.id === id);
       if (!v) throw new Error(id + " is not in the master schedule on GitHub");
       mutate(v);
-      doc.updated_at = new Date().toISOString();
-      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:`Post HQ: update ${id} in master schedule`, content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
-      if (r.ok){ SCHED = doc; updateBell(); say(successMsg, true); return true; }
-      if (r.status !== 409) throw new Error(r.status===403||r.status===404 ? "your GitHub key cannot write files. It needs Contents: Read and write for the post-hq repo." : "GitHub said " + r.status);
-    }
-    throw new Error("schedule.json kept changing under us — tap Save again");
+    }, `Post HQ: update ${id} in master schedule`);
+    updateBell(); say(successMsg, true); return true;
   } catch(e){ say("NOT saved: " + e.message + " Your edits are still on this screen — fix the problem and tap Save again.", false); return false; }
 }
 // Seamless caption: expanding/editing happens inside the same card, in
@@ -1031,7 +1096,7 @@ function renderCardAnimated(id, after){
   const sel = `.wcard[data-vid="${CSS.escape(id)}"]`;
   const before = document.querySelector(sel);
   const oldH = before ? before.getBoundingClientRect().height : 0;
-  render();
+  render(true);
   if (after) after();
   const card = document.querySelector(sel);
   if (!card || !oldH || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1055,7 +1120,7 @@ function startEdit(id){
     if (el) el.focus({preventScroll:true});
   });
 }
-function cancelEdit(id){ WEEK_EDIT = null; renderCardAnimated(id); }
+function cancelEdit(id){ WEEK_EDIT = null; delete WEEK_DRAFTS[id]; renderCardAnimated(id); }
 async function saveCaptionEdit(id){
   const capEl = document.getElementById("cap-" + id), fcEl = document.getElementById("fc-" + id);
   if (!capEl || !fcEl) return;
@@ -1063,7 +1128,7 @@ async function saveCaptionEdit(id){
   const ok = await saveScheduleChange(id, v => { v.caption = caption; v.first_comment = firstComment; },
     "savestat-" + id,
     `Saved. ${id} caption is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
-  if (ok){ WEEK_EDIT = null; renderCardAnimated(id); }
+  if (ok){ WEEK_EDIT = null; delete WEEK_DRAFTS[id]; renderCardAnimated(id); }
 }
 // ---------- video popup player (Noor, Dec 10 2026) ----------
 // Tap the thumbnail/play button: the video pops up in the middle of the
@@ -1359,6 +1424,16 @@ async function saveCalTimes(id, onlyPlatform){
     if (!Object.keys(times).length){ toast("No platform times set yet — set a time first, then the date can move.", true); return; }
   }
   const targets = Object.keys(times);
+  // Past-time guard: a past slot would instantly read as "posted" by
+  // clock truth even though nothing was scheduled. Refuse it plainly.
+  const past = targets.filter(p => Date.parse(times[p]) <= Date.now());
+  if (past.length){
+    const msg = "That time is already past (" + past.map(p => P[p] + " " + fmtDay(times[p]) + " " + fmtTime(times[p])).join(", ") + "). Pick a future time — nothing was saved.";
+    const stat = document.getElementById("calstat-" + id);
+    if (stat){ stat.textContent = msg; stat.className = "savestat bad"; }
+    toast(msg, true);
+    return;
+  }
   const ok = await saveScheduleChange(id, v => {
       v.platforms = v.platforms || {};
       for (const p of targets){
@@ -1370,7 +1445,7 @@ async function saveCalTimes(id, onlyPlatform){
     onlyPlatform
       ? `Saved. ${id} ${P[onlyPlatform]} time is updated in the master schedule — run the scheduling script on your laptop to apply it.`
       : `Saved. ${id} date is updated in the master schedule — run the scheduling script on your laptop to apply it on the platforms.`);
-  if (ok){ closeCalSheet(); render(); }
+  if (ok){ closeCalSheet(); render(true); }
 }
 
 async function requestSchedule(){
@@ -1547,13 +1622,12 @@ function slots(){
   // The master schedule is the boss: Week edits must show on Today too.
   // The dashboard file's schedule is only a fallback before schedule.json loads.
   for (const v of schedVideos())
-    for (const p of SCHED_ORDER){ const s = v.platforms[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
-      status: s.status === "posted" ? "posted" : s.status === "failed" ? "failed" : "upcoming"}); }
+    for (const p of SCHED_ORDER){ const s = (v.platforms||{})[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
+      status: effStatus(v,p)}); }
   if (!out.length) for (const item of brand().schedule || [])
     for (const p of SCHED_ORDER){ const s = item.platforms[p]; if (s && s.time) out.push({...s, platform:p, title:item.title}); }
   return out.sort((a,b) => Date.parse(a.time) - Date.parse(b.time));
 }
-const isProblem = s => s.status === "failed" || s.status === "missing";
 function stateText(s){
   const base = STATUS[s.status] || s.status;
   if (s.status === "posted" && s.stats && s.stats.views != null) return `${base}, ${fmtN(s.stats.views)} views`;
@@ -1659,35 +1733,32 @@ function recordFollowers(){
 // copy still drives the graph on this device.
 async function fhSyncShared(){
   if (FH_SYNCING) return;
-  const token = store.get("phq_token"), repo = repoInfo();
-  if (!token || !repo) return;
+  if (!store.get("phq_token") || !repoInfo() || !PASSWORD) return;
   const lastSync = +(store.get("phq_fh_synced") || 0);
   if (Date.now() - lastSync < 1800e3) return;
   FH_SYNCING = true;
   try {
-    const gh = (path, opt={}) => fetch(`https://api.github.com/repos/${repo}${path}`, {...opt, headers:{Authorization:`Bearer ${token}`, Accept:"application/vnd.github+json"}});
-    for (let attempt = 0; attempt < 2; attempt++){
-      const cur = await gh("/contents/schedule.json");
-      if (!cur.ok) return;
-      const meta = await cur.json();
-      const doc = JSON.parse(new TextDecoder().decode(b64((meta.content||"").replace(/\n/g,""))));
-      const before = JSON.stringify(doc.follower_history || {});
+    let changed = false;
+    await updateScheduleDoc(doc => {
       doc.follower_history = doc.follower_history || {};
-      for (const p of ORDER) doc.follower_history[p] = followerHistory(p);
-      if (JSON.stringify(doc.follower_history) === before){ store.set("phq_fh_synced", String(Date.now())); return; }
-      const r = await gh("/contents/schedule.json", {method:"PUT", body: JSON.stringify({message:"Post HQ: follower history", content:b64utf8(JSON.stringify(doc, null, 2) + "\n"), sha:meta.sha})});
-      if (r.ok){ SCHED = doc; store.set("phq_fh_synced", String(Date.now())); return; }
-      if (r.status !== 409) return; // changed under us: re-read and retry once
-    }
+      for (const p of ORDER){
+        // Merge freshest online points with this device's — never
+        // overwrite another device's history with a stale local copy.
+        const merged = fhMerge(doc.follower_history[p], followerHistory(p));
+        if (JSON.stringify(merged) !== JSON.stringify(fhClean(doc.follower_history[p]))) changed = true;
+        doc.follower_history[p] = merged;
+      }
+    }, "Post HQ: follower history");
+    store.set("phq_fh_synced", String(Date.now()));
   } catch(e){} finally { FH_SYNCING = false; }
 }
-function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(); }
+function toggleFGraph(p){ FGRAPH = FGRAPH === p ? null : p; render(true); }
 // Time ranges for the graph (Noor, Dec 10 2026). Default 7D; the choice is
 // remembered on this device. Ranges anchor to the latest recorded point,
 // so a stale count still shows its last 24h/7d of data instead of blank.
 const FRANGES = [["24h","24H",864e5,"in 24 hours"],["7d","7D",7*864e5,"in 7 days"],["30d","30D",30*864e5,"in 30 days"],["all","All",Infinity,"all time"]];
 let FRANGE = FRANGES.some(r => r[0] === store.get("phq_fgraph_range")) ? store.get("phq_fgraph_range") : "7d";
-function setFRange(r){ if (!FRANGES.some(x => x[0] === r)) return; FRANGE = r; store.set("phq_fgraph_range", r); render(); }
+function setFRange(r){ if (!FRANGES.some(x => x[0] === r)) return; FRANGE = r; store.set("phq_fgraph_range", r); render(true); }
 function fhRange(pts){
   const [, , ms, label] = FRANGES.find(r => r[0] === FRANGE) || FRANGES[1];
   const end = pts.length ? Date.parse(pts[pts.length-1].at) : Date.now();
@@ -1795,8 +1866,13 @@ function groupRow(g, cls){
   }).join("");
   const counted = countSlots(g);
   const nPosted = counted.filter(s => s.status === "posted").length;
-  const state = nPosted === counted.length ? "Posted" : (nPosted ? nPosted + " of " + counted.length + " posted" : "Scheduled");
-  const stCls = nPosted === counted.length ? "s-posted" : "s-scheduled";
+  const anyProblem = counted.some(s => isProblemStatus(s.status) || isProblem(s));
+  const anyScheduled = counted.some(s => s.status === "scheduled" || s.status === "upcoming" || s.status === "posting");
+  const state = nPosted === counted.length ? "Posted"
+    : anyProblem ? "Needs you"
+    : nPosted ? nPosted + " of " + counted.length + " posted"
+    : anyScheduled ? "Scheduled" : "Not scheduled";
+  const stCls = nPosted === counted.length ? "s-posted" : anyProblem ? "s-failed" : anyScheduled || nPosted ? "s-scheduled" : "";
   return `<div class="slot ${cls}"><div class="t">${hm}<small>${ap||""}</small></div>
     <div class="titlerow"><span class="title">${esc(g.title)}</span><span class="state ${stCls}">${state}</span></div>
     <div class="row">${pills}</div></div>`;
@@ -1850,8 +1926,8 @@ function viewToday(){
       if (!nowDrawn && Date.parse(g.time) > Date.parse(now)){ h += `<div class="now"><span>Now</span></div>`; nowDrawn = true; }
       let cls = Date.parse(g.time) <= Date.parse(now) ? "past" : "";
       if (g.slots.every(s => s.status === "posted")) cls += " posted";
-      else if (!g.slots.some(isProblem)) cls += " scheduled";
-      if (g.slots.some(isProblem)) cls += " problem";
+      else if (g.slots.some(s => isProblem(s) || isProblemStatus(s.status))) cls += " problem";
+      else if (g.slots.some(s => s.status === "scheduled" || s.status === "upcoming" || s.status === "posting" || s.status === "posted")) cls += " scheduled";
       if (Date.parse(g.time) > Date.parse(now) && !nextMarked){ cls += " next"; nextMarked = true; }
       h += groupRow(g, cls);
     }
@@ -1889,28 +1965,62 @@ function platformChips(cur, fn){
   return `<div class="chips" style="margin-top:14px">` + ["all", ...ORDER].map(p =>
     `<button class="chip" aria-pressed="${cur===p}" onclick="${fn}('${p}')">${p==="all"?"All":P[p]}</button>`).join("") + `</div>`;
 }
-function setP(p){ PFILTER = p; render(); }
-function setW(w){ WFILTER = w; render(); }
+function setP(p){ PFILTER = p; render(true); }
+function setW(w){ WFILTER = w; render(true); }
 function weekChips(counts){ return `<div class="chips weekchips">${[["posted","Posted"],["scheduled","Scheduled"],["queued","Library"]].map(([k,l]) => `<button class="chip chip-${k}" aria-pressed="${WFILTER===k}" onclick="setW('${k}')">${l} ${counts[k]}</button>`).join("")}</div>`; }
 
 // Live truth: if Stories already shows this video on a platform, Week says posted.
 function livePer(v){ const st = stories().find(x => schedIdFor(x.title + " " + (x.hay||"")) === v.id); return st ? st.per : {}; }
-// Clock truth: a platform marked "scheduled" whose time has passed has gone
-// live inside that platform (they publish on their own), even if nothing has
-// flipped the stored status to "posted" yet — e.g. She Begged Him to Open Up
-// (Dec 9, 7 PM) sat in Scheduled because its row still said "scheduled".
-function effStatus(v, p){
+// ONE shared status logic for Today and Week (Noor, Dec 10 2026 — the two
+// tabs disagreed: Today mapped everything non-posted to "Scheduled", Week
+// used clock truth). Statuses: posted | scheduled | queued (not scheduled
+// yet) | warning (needs a check) | failed | missing.
+// Clock truth: a platform CONFIRMED scheduled ("scheduled" status) whose
+// time has passed has gone live inside that platform (they publish on
+// their own), even if nothing flipped the stored status yet. But a
+// warning/failed/missing/queued platform whose time passed is a PROBLEM,
+// never "posted" and never "scheduled".
+function effStatus(v, p, nowMs){
   const s = (v.platforms||{})[p] || {};
   // Facebook posts via the Meta/Instagram share and has no schedule entry
   // of its own: mirror Instagram, unless live Facebook data says posted.
-  if (p === "facebook" && !s.status && !livePer(v).facebook) return effStatus(v, "instagram");
+  if (p === "facebook" && !s.status && !livePer(v).facebook) return effStatus(v, "instagram", nowMs);
   if (s.status === "posted" || s.status === "done") return "posted";
   if (livePer(v)[p]) return "posted";
-  if (s.status === "scheduled" && s.time){
-    const t = Date.parse(s.time);
-    if (!isNaN(t) && t <= Date.now()) return "posted";
+  const raw = String(s.status || "").toLowerCase();
+  if (raw === "failed" || raw === "unverified") return "failed";
+  if (raw === "missing") return "missing";
+  if (raw === "warning" || s.warning) return "warning";
+  if (raw === "scheduled"){
+    const t = Date.parse(s.time || "");
+    if (!isNaN(t) && t <= (nowMs || Date.now())) return "posted";
+    return "scheduled";
   }
-  return s.status || "";
+  return "queued";
+}
+const isProblemStatus = st => st === "failed" || st === "missing" || st === "warning";
+// A slot needs Noor when it failed/went missing/needs a check, or its
+// time passed while still only queued (never actually scheduled).
+function isProblem(s){
+  if (s.status === "failed" || s.status === "missing") return true;
+  if (s.status === "queued" && s.time && Date.parse(s.time) <= Date.now()) return true;
+  return false;
+}
+// Week section + label from the same statuses Today uses. Failed/warning
+// -only videos land in Library (not "Scheduled") with a needs-you label.
+function videoSection(v){
+  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  if (sts.every(s => s === "posted")) return "Posted";
+  if (sts.some(s => s === "scheduled" || s === "posted")) return "Scheduled";
+  return "Queued";
+}
+function videoStateLabel(v){
+  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  if (sts.every(s => s === "posted")) return "Posted everywhere";
+  if (sts.some(isProblemStatus)) return "Needs a check — not fully scheduled";
+  if (sts.every(s => s === "scheduled" || s === "posted")) return "Scheduled on all platforms";
+  if (sts.some(s => s === "scheduled" || s === "posted")) return "Partly scheduled";
+  return "Not scheduled yet";
 }
 // Posted-video links/thumbnails: schedule rows do not always carry URLs or a
 // thumbnail (She Begged Him to Open Up had neither), so fall back to live
@@ -1983,8 +2093,7 @@ function viewWeek(){
   }
   const tk = todayKey();
   let h = `<h1>This week</h1>` + lastSynced() + warnBanner();
-  const secOf = v => SCHED_ORDER.every(p => effStatus(v,p) === "posted") ? "Posted"
-    : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled" : "Queued";
+  const secOf = videoSection;
   const counts = {queued: vids.filter(v => secOf(v)==="Queued").length, scheduled: vids.filter(v => secOf(v)==="Scheduled").length, posted: vids.filter(v => secOf(v)==="Posted").length};
   h += weekChips(counts);
   if (WFILTER === "queued") h += `<div class="btns" style="margin:0 0 12px"><button class="btn" onclick="requestSchedule()">Schedule</button></div>`;
@@ -2018,16 +2127,16 @@ function viewWeek(){
     h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
       <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
-      <div class="small${allPosted ? " s-posted" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${allPosted ? "Posted everywhere" : SCHED_ORDER.every(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Scheduled on all platforms" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? "Partly scheduled" : "Not scheduled yet"}</div>
+      <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${videoStateLabel(v)}</div>
       <div class="pills">${ORDER.map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
         const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
-        const statusText = warn ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : "not scheduled";
+        const statusText = warn || es === "warning" ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : es === "missing" ? "not found" : "not scheduled";
         const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
-        const cls = `pill${warn ? " warn" : es === "posted" ? " posted" : es === "failed" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
+        const cls = `pill${warn || es === "warning" ? " warn" : es === "posted" ? " posted" : es === "failed" || es === "missing" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
         const stat = warn ? `<span class="pstat st-warn" aria-hidden="true">!</span>`
           : es === "posted" ? `<span class="pstat st-posted" aria-hidden="true">✓</span>`
           : es === "scheduled" ? `<span class="pstat st-scheduled" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`
-          : es === "failed" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
+          : es === "failed" || es === "missing" ? `<span class="pstat st-failed" aria-hidden="true">!</span>`
           : `<span class="pstat st-library" aria-hidden="true">–</span>`;
         const inner = `<span class="pf pf-${p}" aria-hidden="true"><i></i></span><span class="ptime" aria-hidden="true">${s.time ? fmtTime(s.time) : "—"}</span>${stat}`;
         const url = pillUrl(v,p,es);
@@ -2038,9 +2147,9 @@ function viewWeek(){
         const editLabel = `${label}, change time${p === "facebook" ? " (edits the Instagram/Meta time)" : ""}`;
         return `<button type="button" class="${cls} pill-edit" data-time-edit="${p}" onclick="openCalSheet('${v.id}','${p}')" aria-label="${esc(editLabel)}" title="${esc(editLabel)}">${inner}</button>`; }).join("")}</div>
       <div class="capwrap">${editing
-        ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="autoGrow(this)">${esc(cap)}</textarea>
+        ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="editDraft('${v.id}','caption',this);autoGrow(this)">${esc((WEEK_DRAFTS[v.id]||{}).caption ?? cap)}</textarea>
         <div class="fclabel">First comment</div>
-        <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="autoGrow(this)">${esc(v.first_comment || "")}</textarea>
+        <textarea class="capedit" id="fc-${v.id}" rows="1" aria-label="First comment" placeholder="First comment" oninput="editDraft('${v.id}','first_comment',this);autoGrow(this)">${esc((WEEK_DRAFTS[v.id]||{}).first_comment ?? (v.first_comment || ""))}</textarea>
         <div class="capbtns"><button type="button" class="btn small" onclick="saveCaptionEdit('${v.id}')">Save changes</button><button type="button" class="btn quiet small" onclick="cancelEdit('${v.id}')">Cancel</button></div>
         <div class="savestat" id="savestat-${v.id}"></div>
         <div class="small caphint">Saving updates the master schedule — then run the scheduling script on your laptop once to apply the change on YouTube, Meta Business Suite and TikTok. Tap a scheduled time to change that platform's time, or the date at the top-right to change the date.</div>`
@@ -2108,7 +2217,7 @@ function toggleIgnore(k){
   list = on ? list.filter(x => x !== k) : [...list, k];
   store.set("phq_ignored", JSON.stringify(list.slice(-1000)));
   saveVault(true);
-  render(); toast(on ? "Back in Needs reply." : "Ignored for good. It won't show in Needs reply again.");
+  render(true); toast(on ? "Back in Needs reply." : "Ignored for good. It won't show in Needs reply again.");
 }
 // Needs reply = nobody from the channel has answered in the thread yet, and you haven't chosen to ignore it.
 const needsReply = c => !c.mine && !c.replied && !(c.thread||[]).some(r => r.mine) && !isIgnored(c);
@@ -2194,7 +2303,7 @@ function viewSettings(){
     <div class="field"><label for="ttSecretIn">TikTok client secret</label><input id="ttSecretIn" type="password" autocomplete="off" oninput="autoSaveKey(this,'phq_tt_secret')" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${store.get("phq_tt_secret") ? "Saved — paste to replace" : "Client secret"}"></div>
     <div class="btns"><button class="btn" onclick="connectTikTok()">Connect TikTok</button></div>
   </div>`}
-  <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render()">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
+  <div class="btns"><button class="btn quiet" onclick="SHOW_KEYS=!SHOW_KEYS;render(true)">${SHOW_KEYS ? "Hide keys" : "Update keys"}</button></div>
   <h2>On this phone</h2><div class="panel">
     <div class="small">To open Post HQ like an app: in Safari tap Share, then Add to Home Screen.</div>
     <div class="btns"><button class="btn quiet" onclick="store.del('phq_pw');location.reload()">Lock Post HQ</button></div>
@@ -2204,7 +2313,7 @@ function viewSettings(){
 function saveTok(){
   const t = $("#tokIn").value.replace(/\s+/g, "") || store.get("phq_token");
   const ok = t ? store.set("phq_token", t) : true;
-  render(); saveVault(true); toast(ok ? "Key saved on this device and locked in your vault." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
+  render(true); saveVault(true); toast(ok ? "Key saved on this device and locked in your vault." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !ok);
 }
 
 
@@ -2220,7 +2329,7 @@ function saveTikTokKeys(){
   const sec = $("#ttSecretIn").value.replace(/\s+/g,"") || store.get("phq_tt_secret");
   const okK = k ? store.set("phq_tt_key", k) : false;
   const okS = sec ? store.set("phq_tt_secret", sec) : false;
-  render(); saveVault(true);
+  render(true); saveVault(true);
   toast(okK && okS ? "TikTok keys saved on this device." : "This browser is blocking saved data. Open Post HQ in your normal browser, not private mode.", !(okK && okS));
 }
 async function connectTikTok(){
@@ -2329,9 +2438,18 @@ function tiktokPanel(){
   return h;
 }
 
-function render(){
+function render(force){
   updateBell();
   if (!DATA) return;
+  // Async updates (schedule/vault/refresh loads) must never wipe an
+  // unsaved caption or a half-typed Settings key: defer until editing
+  // ends (focusout handler below replays it). Explicit taps pass force.
+  if (!force && isEditing()){ PENDING_RENDER = true; return; }
+  PENDING_RENDER = false;
+  // Preserve half-typed Settings keys + focus across the rebuild.
+  const keep = {};
+  for (const id of ["tokIn","ttKeyIn","ttSecretIn"]){ const el = document.getElementById(id); if (el && el.value) keep[id] = el.value; }
+  const activeId = document.activeElement && document.activeElement.id;
   const sel = $("#brand");
   if (DATA.brands.length > 1){
     sel.classList.remove("hidden"); $("#brandName").classList.add("hidden");
@@ -2340,10 +2458,12 @@ function render(){
   $("#updated").textContent = `Updated ${ago(DATA.generated_at)}` + (LAST_CHECK ? ` · checked ${ago(LAST_CHECK)}` : "");
   const v = {today:viewToday, week:viewWeek, posts:viewStories, comments:viewComments, settings:viewSettings}[TAB]();
   $("#view").innerHTML = (DATA.demo ? `<div class="sample">You're looking at sample data. Real numbers appear after setup.</div>` : "") + v;
+  for (const [id, val] of Object.entries(keep)){ const el = document.getElementById(id); if (el && !el.value) el.value = val; }
+  if (activeId && keep[activeId]){ const el = document.getElementById(activeId); if (el) el.focus({preventScroll:true}); }
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === TAB ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
 }
-function go(t){ TAB = t; render(); window.scrollTo(0,0); }
-function setC(p){ CFILTER = p; render(); }
+function go(t){ TAB = t; render(true); window.scrollTo(0,0); }
+function setC(p){ CFILTER = p; render(true); }
 
 // ---------- auto-refresh: DISABLED (Dec 10 2026) ----------
 // Noor reported the app slowed and Week/Settings clicks stopped responding
@@ -2352,19 +2472,19 @@ function setC(p){ CFILTER = p; render(); }
 // TAB but the view never re-rendered -- clicks looked dead half the time.
 // No interval and no on-open/foreground triggers remain; the manual Refresh
 // button is the only refresh. render() is never suppressed.
-let LAST_CHECK = null, PENDING_RENDER = false;
+let LAST_CHECK = null;
 function isEditing(){
   const a = document.activeElement;
   return WEEK_EDIT !== null || !!document.getElementById("calSheet") || !!document.querySelector("#playerWrap .capedit") || (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.id !== "pw");
 }
 document.addEventListener("focusout", () => setTimeout(() => {
-  if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(); scrollTo(0, y); }
+  if (PENDING_RENDER && !isEditing() && DATA){ PENDING_RENDER = false; const y = scrollY; render(true); scrollTo(0, y); }
 }, 300));
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.tab));
 let lastY = 0;
 addEventListener("scroll", () => { const y = scrollY, nav = document.querySelector("nav"); if (!nav) return; if (y > 140 && y > lastY + 6) nav.classList.add("hide"); else if (y < lastY - 6 || y < 60) nav.classList.remove("hide"); lastY = y; }, {passive:true});
-$("#brand").onchange = e => { BRAND = +e.target.value; render(); };
+$("#brand").onchange = e => { BRAND = +e.target.value; render(true); };
 $("#refreshBtn").onclick = refresh;
 $("#bellBtn").onclick = openNotifs;
 $("#unlockBtn").onclick = () => tryUnlock($("#pw").value, $("#remember").checked);
