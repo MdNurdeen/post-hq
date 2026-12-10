@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Collects posts, views, likes and comments from YouTube, Instagram and TikTok,
+Collects posts, views, likes and comments from YouTube, Instagram, Facebook and TikTok,
 merges them with the week's schedule (sent by the Mac), and writes
 data/dashboard.enc, a password-locked file the phone app reads.
 
@@ -220,6 +220,84 @@ def instagram(cfg, meta):
             "posts": posts, "comments": comments[:40]}
 
 
+
+# ---------------- Facebook ----------------
+
+def facebook(cfg):
+    """People Tells Facebook Page, read-only via a Page access token.
+
+    Mirrors instagram()'s output shape ({ok, account, posts, comments}) so
+    the app needs no special casing. Views come from post insights when
+    Meta allows them and stay None (shown as –) when it doesn't.
+    """
+    name = cfg.get("token_secret", "FB_PAGE_TOKEN_PEOPLE_TELLS")
+    token = secret(name)
+    page_id = str(cfg.get("page_id", "")).strip()
+    if not token or not page_id:
+        return {"ok": False, "error": "Not set up yet (needs Facebook Page token)."}
+    base = "https://graph.facebook.com"
+    ver = cfg.get("api_version", "v21.0")
+
+    def get(path, **params):
+        r = requests.get(f"{base}/{ver}/{path}", params={**params, "access_token": token}, timeout=TIMEOUT)
+        if r.status_code != 200:
+            raise RuntimeError(f"Facebook {path}: {r.status_code} {r.text[:200]}")
+        return r.json()
+
+    page = get(page_id, fields="name,fan_count,followers_count,link")
+    raw = get(f"{page_id}/posts", limit=30,
+              fields="id,message,created_time,permalink_url,full_picture,shares,"
+                     "reactions.summary(true).limit(0),comments.summary(true).limit(0)").get("data", [])
+    posts, comments = [], []
+    for i, m in enumerate(raw):
+        msg = m.get("message", "") or ""
+        views = None
+        if i < 15:
+            for metric in ("post_video_views", "post_impressions_unique", "post_impressions"):
+                try:
+                    ins = get(f"{m['id']}/insights", metric=metric).get("data", [])
+                    if ins and ins[0].get("values"):
+                        views = ins[0]["values"][0].get("value")
+                        break
+                except Exception:
+                    continue
+        likes = ((m.get("reactions") or {}).get("summary") or {}).get("total_count")
+        ncomments = ((m.get("comments") or {}).get("summary") or {}).get("total_count", 0)
+        posts.append({
+            "id": m["id"], "title": msg.split("\n")[0][:120] or "(no caption)", "text": msg[:300],
+            "url": m.get("permalink_url", ""), "thumb": m.get("full_picture", ""),
+            "published_at": m.get("created_time"), "views": views,
+            "likes": likes, "comments": ncomments,
+            "shares": (m.get("shares") or {}).get("count"),
+        })
+        if i < 12 and ncomments:
+            try:
+                for c in get(f"{m['id']}/comments",
+                             fields="id,message,from{id,name},created_time,like_count,"
+                                    "comments.limit(25){id,message,from{id,name},created_time}",
+                             limit=25).get("data", []):
+                    author = c.get("from") or {}
+                    reps = sorted(((c.get("comments") or {}).get("data", [])),
+                                  key=lambda r: r.get("created_time") or "")
+                    thread = [{"author": (r.get("from") or {}).get("name", ""),
+                               "text": r.get("message", ""), "at": r.get("created_time"),
+                               "mine": str((r.get("from") or {}).get("id", "")) == page_id} for r in reps]
+                    comments.append({"post_id": m["id"], "post_title": posts[-1]["title"],
+                                     "author": author.get("name", ""), "text": c.get("message", ""),
+                                     "at": c.get("created_time"), "likes": c.get("like_count", 0),
+                                     "url": m.get("permalink_url", ""),
+                                     "replied": any(r["mine"] for r in thread), "id": c.get("id"),
+                                     "mine": str(author.get("id", "")) == page_id, "thread": thread})
+            except Exception as e:
+                warnings.append(f"Facebook comments: {e}")
+    comments.sort(key=lambda c: c["at"] or "", reverse=True)
+    followers = page.get("followers_count")
+    if followers is None:
+        followers = page.get("fan_count")
+    return {"ok": True, "account": {"name": page.get("name", ""), "followers": followers,
+                                    "posts": None, "url": page.get("link") or f"https://www.facebook.com/{page_id}"},
+            "posts": posts, "comments": comments[:40]}
+
 # ---------------- TikTok ----------------
 
 def tiktok(cfg):
@@ -376,6 +454,7 @@ def main():
             plats = {}
             for p, fn in (("youtube", lambda: youtube(b.get("youtube", {}))),
                           ("instagram", lambda: instagram(b.get("instagram", {}), meta)),
+                          ("facebook", lambda: facebook(b.get("facebook", {}))),
                           ("tiktok", lambda: tiktok(b.get("tiktok", {})))):
                 try:
                     plats[p] = fn()
