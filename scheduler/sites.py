@@ -26,11 +26,11 @@ def youtube(bot: Bot, post, when: datetime, channel_id: str):
     p.goto(f"https://studio.youtube.com/channel/{channel_id}", wait_until="domcontentloaded")
     bot.pause(2, 3)
     # Safety: only ever upload to the right channel.
-    bot.check("Make sure YouTube Studio is on the People Tells channel",
+    bot.check("Make sure YouTube Studio is on the right channel",
               lambda: channel_id in p.url,
-              hint="Switch YouTube Studio to the People Tells Official channel (top-right picture > Switch account).")
+              hint="Switch YouTube Studio to your channel (top-right picture > Switch account).")
     if channel_id not in p.url:
-        raise StepFailed("YouTube Studio isn't on the People Tells channel")
+        raise StepFailed("YouTube Studio isn't on the right channel")
 
     def open_upload():
         icon = p.locator("#upload-icon").filter(visible=True)
@@ -134,10 +134,10 @@ def instagram(bot: Bot, post, when: datetime, meta):
 
     if not meta.get("also_facebook", False):
         def instagram_only():
-            bot.visible(p.get_by_text(re.compile(r"People Tells and people_tells|and " + ig, re.I)),
+            bot.visible(p.get_by_text(re.compile("and " + ig, re.I)),
                         p.get_by_role("combobox", name=re.compile("Post to", re.I)), timeout=8000).click()
             bot.pause()
-            fb = p.get_by_role("checkbox", name=re.compile(r"^" + re.escape(meta.get("page_name", "People Tells")) + r"$", re.I)).filter(visible=True)
+            fb = p.get_by_role("checkbox", name=re.compile(r"^" + re.escape(meta.get("page_name", "")) + r"$", re.I)).filter(visible=True)
             if not fb.count():
                 fb = p.get_by_role("checkbox").filter(visible=True).filter(has_not_text=ig)
             if fb.count() and fb.first.is_checked():
