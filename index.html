@@ -1235,19 +1235,25 @@ function openCalSheet(id, focusPlatform){
   // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
   // no fake platforms.facebook entry is ever created.
   const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
+  // Tapping a platform pill edits ONLY that platform (Noor, Dec 10):
+  // YouTube pill -> YouTube time box only, TikTok -> TikTok only.
+  // The calendar icon (no platform) still shows all platforms.
+  const single = focusP && SCHED_ORDER.includes(focusP) ? focusP : null;
+  const shown = single ? [single] : SCHED_ORDER;
+  const singleLabel = focusPlatform === "facebook" ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
   const old = $("#calSheet"); if (old) old.remove();
   const wrap = document.createElement("div");
   wrap.className = "ndetailwrap"; wrap.id = "calSheet"; wrap.dataset.returnId = id;
   if (focusPlatform) wrap.dataset.returnPlatform = focusPlatform;
-  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="Schedule times for ${esc(v.title)}">
+  wrap.innerHTML = `<div class="ndetailsheet" role="dialog" aria-modal="true" aria-label="${single ? esc(singleLabel) + " time" : "Schedule times"} for ${esc(v.title)}">
     <div class="ndetailhead">
       <button type="button" class="nback" id="calBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>Back</button>
       <span class="dtitle">${esc(v.title)}</span>
     </div>
     <div class="ndetailbody">
-      <h2>Schedule times</h2>
-      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>Change a time only if you need to — saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms.</div>
-      ${SCHED_ORDER.map(p => { const s = (v.platforms||{})[p] || {}; const es = effStatus(v,p);
+      <h2>${single ? esc(singleLabel) + " time" : "Schedule times"}</h2>
+      <div class="nmeta">${esc(v.id)} · ${esc(tz())}<br>${single ? "Change the " + esc(singleLabel) + " time only — saving updates just this platform in the master schedule, then run the scheduling script on your laptop to apply it." : "Change a time only if you need to — saving updates the master schedule, then run the scheduling script on your laptop to apply it on the platforms."}</div>
+      ${shown.map(p => { const s = (v.platforms||{})[p] || {}; const es = effStatus(v,p);
         return `<div class="calrow${p === focusP ? " calrow-focus" : ""}" id="calrow-${v.id}-${p}">${pf(p)}
           <div class="calwhen">${P[p]} ${es === "posted" ? "posted" : es === "scheduled" ? "is scheduled" : "is planned"}${s.time ? " · " + esc(fmtDay(s.time)) + " " + esc(fmtTime(s.time)) : " · no time set yet"}</div>
           <input id="caltime-${v.id}-${p}" type="datetime-local" value="${toLocalInput(s.time)}" aria-label="${P[p]} date and time">
@@ -1256,7 +1262,7 @@ function openCalSheet(id, focusPlatform){
     </div>
     <div class="ndetailfoot">
       <button type="button" class="ncancel" id="calCancel">Cancel</button>
-      <button type="button" class="nsave" id="calSave">Save times</button>
+      <button type="button" class="nsave" id="calSave">${single ? "Save " + esc(singleLabel) + " time" : "Save times"}</button>
     </div>
   </div>`;
   document.body.appendChild(wrap);
@@ -1265,7 +1271,7 @@ function openCalSheet(id, focusPlatform){
   document.addEventListener("keydown", calKey);
   $("#calBack").onclick = closeCalSheet;
   $("#calCancel").onclick = closeCalSheet;
-  $("#calSave").onclick = () => saveCalTimes(id);
+  $("#calSave").onclick = () => saveCalTimes(id, single);
   if (focusP && SCHED_ORDER.includes(focusP)){
     const input = document.getElementById(`caltime-${id}-${focusP}`);
     const row = document.getElementById(`calrow-${id}-${focusP}`);
@@ -1273,16 +1279,17 @@ function openCalSheet(id, focusPlatform){
     if (input) input.focus({preventScroll:true});
   } else $("#calBack").focus({preventScroll:true});
 }
-async function saveCalTimes(id){
+async function saveCalTimes(id, onlyPlatform){
+  const targets = onlyPlatform ? [onlyPlatform] : SCHED_ORDER;
   const times = {};
-  for (const p of SCHED_ORDER){
+  for (const p of targets){
     const el = document.getElementById(`caltime-${id}-${p}`);
     if (el && el.value) times[p] = fromLocalInput(el.value);
   }
   if (!Object.keys(times).length){ toast("No times set — pick a date and time first.", true); return; }
   const ok = await saveScheduleChange(id, v => {
       v.platforms = v.platforms || {};
-      for (const p of SCHED_ORDER) if (times[p]){
+      for (const p of targets) if (times[p]){
         v.platforms[p] = v.platforms[p] || {status:"scheduled", post_id:null, url:null};
         v.platforms[p].time = times[p];
       }
