@@ -1938,7 +1938,7 @@ function viewToday(){
   }
   if (nextOne && dayKey(nextOne.time) !== tk){
     const same = all.filter(s => s.title === nextOne.title && Date.parse(s.time) > Date.parse(now));
-    h += `<h2>Up next</h2><div class="panel"><div class="small">${fmtDay(nextOne.time)}, ${fmtTime(nextOne.time)}</div><div style="font-weight:600;margin-top:2px">${esc(nextOne.title)}</div><div class="legend" style="margin-top:6px">${same.map(s => pf(s.platform)).join("")}</div></div>`;
+    h += `<h2>Up next</h2><div class="panel"><div class="small">${fmtDay(nextOne.time)}, ${fmtTime(nextOne.time)}</div><div style="font-weight:600;margin-top:2px">${esc(nextOne.title)}</div><div class="legend" style="margin-top:6px">${ORDER.filter(p => same.some(s => s.platform === p) || (p === "facebook" && same.some(s => s.platform === "instagram"))).map(p => pf(p)).join("")}</div></div>`;
   } else if (!nextOne && !today.length){
     h += `<div class="panel" style="margin-top:14px">Nothing is scheduled yet. Run the weekly scheduler on your Mac and the week shows up here.</div>`;
   }
