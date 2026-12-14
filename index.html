@@ -580,6 +580,13 @@ html.notif-lock,body.notif-lock{overflow:hidden}
 .ndetailfoot{position:sticky;bottom:0;z-index:2;flex:none;display:flex;gap:10px;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 .ndetailfoot .ndelete{flex:1;min-height:48px;border:1px solid var(--signal,#E5483F);border-radius:999px;background:none;color:var(--signal,#E5483F);font:700 15px var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ndetailfoot .nlink{flex:1;min-height:48px;display:grid;place-items:center;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:700;text-decoration:none}
+/* Long videos: a wide 16:9 picture on top of the card, and a small tag. Shorts cards are unchanged. */
+.wcard.long{grid-template-columns:minmax(0,1fr)}
+.wcard.long .wthumb{width:100%;max-width:420px;height:auto;aspect-ratio:16/9}
+.wcard.long .wthumb-btn{max-width:420px}
+.wcard.long .wid{display:none}
+.vstage.long .vframe,.vstage.long .vposter{width:100%;aspect-ratio:16/9}
+.longtag{display:inline-block;margin-right:7px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -626,6 +633,10 @@ const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram", facebook:"
 // Facebook pill mirrors the Instagram status (see effStatus).
 const ORDER = ["youtube","tiktok","instagram","facebook"];
 const SCHED_ORDER = ["youtube","tiktok","instagram"];
+// Long videos (format:"long" in the schedule) go only where they have a time, usually YouTube.
+const isLong = v => v.format === "long";
+const platsOf = v => { const on = isLong(v) ? SCHED_ORDER.filter(p => (v.platforms[p]||{}).time) : SCHED_ORDER; return on.length ? on : SCHED_ORDER; };
+const showOf = v => isLong(v) ? ORDER.filter(p => platsOf(v).includes(p === "facebook" ? "instagram" : p)) : ORDER;
 const STATUS = {posted:"Posted", upcoming:"Scheduled", scheduled:"Scheduled", queued:"Not scheduled", warning:"Needs a check", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
@@ -1152,7 +1163,7 @@ let PLAYER_ID = null, PLAYER_ABORT = null, PLAYER_SEQ = 0;
 function playerSource(v){
   const direct = String(v.video_url || v.file_url || "").trim();
   if (/^https?:\/\//.test(direct)) return {kind:"direct", url:direct};
-  const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+  const allPosted = platsOf(v).every(p => effStatus(v,p) === "posted");
   const yt = youtubeId(v);
   if (allPosted && yt) return {kind:"youtube", id:yt};
   if (v.file || v.library_path) return {kind:"library", file:v.file || "", path:v.library_path || ""};
@@ -1204,7 +1215,7 @@ async function fetchLibraryVideo(v, onProgress, signal){
   return url;
 }
 function playerCaptionHtml(v, editing){
-  const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
+  const allPosted = platsOf(v).every(p => effStatus(v,p) === "posted");
   const links = ORDER.map(p => { const u = platformUrl(v,p); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Open on ${P[p]} ↗</a>` : ""; }).join("");
   if (editing) return `
     <div class="fclabel" style="margin-top:0">Caption</div>
@@ -1264,7 +1275,7 @@ async function openPlayer(id){
   wrap.innerHTML = `<div class="vsheet" role="dialog" aria-modal="true" aria-label="Video: ${esc(v.title)}">
     <div class="vhead"><span class="vtitle2">${esc(v.title)}</span>
       <button type="button" class="vclose" id="playerClose" aria-label="Close video">✕</button></div>
-    <div class="vstage" id="playerStage">${poster("Loading video…")}</div>
+    <div class="vstage${isLong(v) ? " long" : ""}" id="playerStage">${poster("Loading video…")}</div>
     <div class="vbody" id="playerBody">${playerCaptionHtml(v, false)}</div>
   </div>`;
   document.body.appendChild(wrap);
@@ -1341,7 +1352,7 @@ function openCalSheet(id, focusPlatform){
   const singleLabel = focusPlatform === "facebook" ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
   const dateLabel = iso => new Date(iso).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","");
   // Platforms whose date may move: never a posted one (that's history).
-  const movable = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted");
+  const movable = platsOf(v).filter(p => effStatus(v,p) !== "posted");
   const movableTimes = movable.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort();
   const videoDate = movableTimes.length ? toLocalInput(movableTimes[0]).slice(0,10) : todayKey();
   const old = $("#calSheet"); if (old) old.remove();
@@ -2009,13 +2020,13 @@ function isProblem(s){
 // Week section + label from the same statuses Today uses. Failed/warning
 // -only videos land in Library (not "Scheduled") with a needs-you label.
 function videoSection(v){
-  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  const sts = platsOf(v).map(p => effStatus(v,p));
   if (sts.every(s => s === "posted")) return "Posted";
   if (sts.some(s => s === "scheduled" || s === "posted")) return "Scheduled";
   return "Queued";
 }
 function videoStateLabel(v){
-  const sts = SCHED_ORDER.map(p => effStatus(v,p));
+  const sts = platsOf(v).map(p => effStatus(v,p));
   if (sts.every(s => s === "posted")) return "Posted everywhere";
   if (sts.some(isProblemStatus)) return "Needs a check — not fully scheduled";
   if (sts.every(s => s === "scheduled" || s === "posted")) return "Scheduled on all platforms";
@@ -2109,8 +2120,8 @@ function viewWeek(){
       const sub = first ? new Date(first).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}) : "";
       h += `<div class="day"><b>${label}${label !== sub ? `<span>${sub}</span>` : ""}</b></div>`; lastDay = dk;
     }
-    const allPosted = SCHED_ORDER.every(p => effStatus(v,p) === "posted");
-    const editFirst = SCHED_ORDER.filter(p => effStatus(v,p) !== "posted").map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
+    const allPosted = platsOf(v).every(p => effStatus(v,p) === "posted");
+    const editFirst = platsOf(v).filter(p => effStatus(v,p) !== "posted").map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
     const see = WEEK_SEE === v.id;
     const editing = WEEK_EDIT === v.id && !allPosted;
     const thumb = videoThumb(v);
@@ -2124,11 +2135,11 @@ function viewWeek(){
     // Card tap does NOT open the editor (rarely changes the schedule):
     // pills link out / edit their own time, See more expands the caption,
     // Edit is inside that, and the date label at the top-right edits the date.
-    h += `<article class="wcard${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
+    h += `<article class="wcard${isLong(v) ? " long" : ""}${dk === tk && !allPosted ? " today" : ""}${allPosted ? " done" : ""}" data-vid="${esc(v.id)}">
       <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
-      <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : SCHED_ORDER.some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${videoStateLabel(v)}</div>
-      <div class="pills">${ORDER.map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
+      <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : platsOf(v).some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${isLong(v) ? `<span class="longtag">Long video</span>` : ""}${videoStateLabel(v)}</div>
+      <div class="pills">${showOf(v).map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
         const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
         const statusText = warn || es === "warning" ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : es === "missing" ? "not found" : "not scheduled";
         const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
