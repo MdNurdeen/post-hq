@@ -633,10 +633,11 @@ const P = {youtube:"YouTube", tiktok:"TikTok", instagram:"Instagram", facebook:"
 // Facebook pill mirrors the Instagram status (see effStatus).
 const ORDER = ["youtube","tiktok","instagram","facebook"];
 const SCHED_ORDER = ["youtube","tiktok","instagram"];
-// Long videos (format:"long" in the schedule) go only where they have a time, usually YouTube.
+// Long videos (format:"long" in the schedule) go to YouTube and Facebook only.
 const isLong = v => v.format === "long";
-const platsOf = v => { const on = isLong(v) ? SCHED_ORDER.filter(p => (v.platforms[p]||{}).time) : SCHED_ORDER; return on.length ? on : SCHED_ORDER; };
-const showOf = v => isLong(v) ? ORDER.filter(p => platsOf(v).includes(p === "facebook" ? "instagram" : p)) : ORDER;
+const LONG_ORDER = ["youtube","facebook"]; // the Facebook Page has its own time here, separate from Instagram
+const platsOf = v => isLong(v) ? LONG_ORDER : SCHED_ORDER;
+const showOf = v => isLong(v) ? LONG_ORDER : ORDER;
 const STATUS = {posted:"Posted", upcoming:"Scheduled", scheduled:"Scheduled", queued:"Not scheduled", warning:"Needs a check", posting:"Going live", failed:"Didn't schedule", missing:"Not found", unknown:"Can't check yet"};
 const store = {
   get(k){ try { return localStorage.getItem(k) } catch(e){ return null } },
@@ -778,7 +779,7 @@ const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos 
 // platform's own scheduled list; draft/missing lands here as a warning.
 function schedWarnings(){
   const out = [];
-  for (const v of schedVideos()) for (const p of SCHED_ORDER){
+  for (const v of schedVideos()) for (const p of platsOf(v)){
     const s = (v.platforms||{})[p] || {};
     if (s.warning) out.push({id:v.id, title:v.title, platform:p, warning:s.warning});
     else if (s.status === "warning") out.push({id:v.id, title:v.title, platform:p, warning:P[p] + ": needs a check"});
@@ -1047,7 +1048,7 @@ function openNotifs(){
     }
     updateBell(); openNotifs(); syncNotifStateShared([], personal); };
 }
-const schedEarliest = v => SCHED_ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
+const schedEarliest = v => platsOf(v).map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0] || "";
 function schedIdFor(text){
   const key = norm(firstLine(text)).slice(0,40), hay = norm(text);
   if (!key) return "";
@@ -1344,12 +1345,12 @@ function openCalSheet(id, focusPlatform){
   // Facebook is a mirror of the Meta/Instagram slot: editing its cell
   // edits the Instagram time; saveCalTimes only writes SCHED_ORDER, so
   // no fake platforms.facebook entry is ever created.
-  const focusP = focusPlatform === "facebook" ? "instagram" : focusPlatform;
+  const focusP = focusPlatform === "facebook" && !isLong(v) ? "instagram" : focusPlatform;
   // Tapping a platform pill edits ONLY that platform's TIME (,
   // Dec 10): YouTube pill -> YouTube time picker only, no date shown.
   // The date label (no platform) edits ONLY the video's date.
-  const single = focusP && SCHED_ORDER.includes(focusP) ? focusP : null;
-  const singleLabel = focusPlatform === "facebook" ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
+  const single = focusP && platsOf(v).includes(focusP) ? focusP : null;
+  const singleLabel = focusPlatform === "facebook" && !isLong(v) ? "Facebook (Instagram/Meta)" : single ? P[single] : "";
   const dateLabel = iso => new Date(iso).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","");
   // Platforms whose date may move: never a posted one (that's history).
   const movable = platsOf(v).filter(p => effStatus(v,p) !== "posted");
@@ -1419,7 +1420,7 @@ async function saveCalTimes(id, onlyPlatform){
     const el = document.getElementById(`caltime-${id}-${onlyPlatform}`);
     if (!el || !el.value){ toast("No time set — pick a time first.", true); return; }
     const cur = (v.platforms[onlyPlatform]||{}).time;
-    const anyTime = SCHED_ORDER.map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0];
+    const anyTime = platsOf(v).map(p => (v.platforms[p]||{}).time).filter(Boolean).sort()[0];
     const datePart = cur ? toLocalInput(cur).slice(0,10) : anyTime ? toLocalInput(anyTime).slice(0,10) : todayKey();
     times[onlyPlatform] = fromLocalInput(`${datePart}T${el.value}`);
   } else {
@@ -1427,7 +1428,7 @@ async function saveCalTimes(id, onlyPlatform){
     // each keeping its own time. Posted platforms never move.
     const el = document.getElementById(`caldate-${id}`);
     if (!el || !el.value){ toast("No date set — pick a date first.", true); return; }
-    for (const p of SCHED_ORDER){
+    for (const p of platsOf(v)){
       if (effStatus(v,p) === "posted") continue;
       const cur = (v.platforms[p]||{}).time;
       if (cur) times[p] = fromLocalInput(`${el.value}T${toLocalInput(cur).slice(11,16)}`);
@@ -1633,7 +1634,7 @@ function slots(){
   // The master schedule is the boss: Week edits must show on Today too.
   // The dashboard file's schedule is only a fallback before schedule.json loads.
   for (const v of schedVideos())
-    for (const p of SCHED_ORDER){ const s = (v.platforms||{})[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
+    for (const p of platsOf(v)){ const s = (v.platforms||{})[p]; if (s && s.time) out.push({time:s.time, url:s.url||"", platform:p, title:v.title, id:v.id,
       status: effStatus(v,p)}); }
   if (!out.length) for (const item of brand().schedule || [])
     for (const p of SCHED_ORDER){ const s = item.platforms[p]; if (s && s.time) out.push({...s, platform:p, title:item.title}); }
@@ -1995,7 +1996,7 @@ function effStatus(v, p, nowMs){
   const s = (v.platforms||{})[p] || {};
   // Facebook posts via the Meta/Instagram share and has no schedule entry
   // of its own: mirror Instagram, unless live Facebook data says posted.
-  if (p === "facebook" && !s.status && !livePer(v).facebook) return effStatus(v, "instagram", nowMs);
+  if (p === "facebook" && !isLong(v) && !s.status && !livePer(v).facebook) return effStatus(v, "instagram", nowMs);
   if (s.status === "posted" || s.status === "done") return "posted";
   if (livePer(v)[p]) return "posted";
   const raw = String(s.status || "").toLowerCase();
@@ -2139,8 +2140,8 @@ function viewWeek(){
       <div class="wthumbcol"><button type="button" class="wthumb-btn" data-play="${esc(v.id)}" onclick="openPlayer('${v.id}')" aria-label="Play ${esc(v.title)}">${thumbHtml}</button><div class="wid"><span class="idchip">${esc(v.id)}</span></div></div>
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
       <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : platsOf(v).some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${isLong(v) ? `<span class="longtag">Long video</span>` : ""}${videoStateLabel(v)}</div>
-      <div class="pills">${showOf(v).map(p => { const s = v.platforms[p === "facebook" ? "instagram" : p] || {};
-        const es = effStatus(v,p); const warn = p !== "facebook" && (s.warning || es === "warning");
+      <div class="pills">${showOf(v).map(p => { const s = v.platforms[p === "facebook" && !isLong(v) ? "instagram" : p] || {};
+        const es = effStatus(v,p); const warn = (p !== "facebook" || isLong(v)) && (s.warning || es === "warning");
         const statusText = warn || es === "warning" ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : es === "missing" ? "not found" : "not scheduled";
         const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
         const cls = `pill${warn || es === "warning" ? " warn" : es === "posted" ? " posted" : es === "failed" || es === "missing" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
@@ -2155,7 +2156,7 @@ function viewWeek(){
         // the time itself to change that platform's time only
         // (Facebook -> Instagram/Meta time).
         if (es === "posted") return url ? `<a class="${cls} pill-link" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(label)}, opens link" title="${esc(label)}">${inner}</a>` : `<span class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</span>`;
-        const editLabel = `${label}, change time${p === "facebook" ? " (edits the Instagram/Meta time)" : ""}`;
+        const editLabel = `${label}, change time${p === "facebook" && !isLong(v) ? " (edits the Instagram/Meta time)" : ""}`;
         return `<button type="button" class="${cls} pill-edit" data-time-edit="${p}" onclick="openCalSheet('${v.id}','${p}')" aria-label="${esc(editLabel)}" title="${esc(editLabel)}">${inner}</button>`; }).join("")}</div>
       <div class="capwrap">${editing
         ? `<textarea class="capedit" id="cap-${v.id}" rows="1" aria-label="Caption" placeholder="Caption" oninput="editDraft('${v.id}','caption',this);autoGrow(this)">${esc((WEEK_DRAFTS[v.id]||{}).caption ?? cap)}</textarea>
