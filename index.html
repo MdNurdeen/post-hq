@@ -764,6 +764,7 @@ async function loadSchedule(){
   } catch(e){ SCHED_STATE = "missing"; SCHED = null; }
   updateBell();
   if (DATA) render();
+  loadLibraryThumbs();
   // One-time migration: plaintext master found + key saved -> encrypt it
   // and redact schedule.json without doing anything extra.
   if (SCHED && !SCHED_ENCRYPTED && PASSWORD && store.get("phq_token") && !SCHED_MIGRATING){
@@ -2089,10 +2090,37 @@ function youtubeId(v){
   const m = url.match(/(?:shorts\/|watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
   return m ? m[1] : "";
 }
+// Library thumbnails (Dec 15): a scheduled video has no public thumbnail until it goes live, so the
+// thumbnail (<id>_thumbnail.jpg, put there by the Mac's library sync) is loaded from the private library.
+const LIB_THUMBS = new Map(); let LIB_THUMBS_LOADING = false;
+async function loadLibraryThumbs(){
+  if (LIB_THUMBS_LOADING || !SCHED) return;
+  const token = store.get("phq_token"), owner = String(repoInfo() || "").split("/")[0];
+  if (!token || !owner) return;
+  LIB_THUMBS_LOADING = true;
+  try {
+    const gh = (path, accept) => fetch(`https://api.github.com/repos/${owner}/${LIB_REPO_NAME}${path}`,
+      {headers:{Authorization:`Bearer ${token}`, Accept:accept || "application/vnd.github+json"}});
+    const r = await gh("/git/trees/HEAD?recursive=1");
+    if (!r.ok) return;
+    const tree = ((await r.json()).tree || []).filter(x => x.type === "blob" && /_thumbnail\.(jpe?g|png)$/i.test(x.path));
+    let got = 0;
+    for (const v of schedVideos()){
+      if (!v.id || LIB_THUMBS.has(v.id)) continue;
+      const hit = tree.find(x => x.path.split("/").pop().startsWith(v.id + "_"));
+      if (!hit) continue;
+      const b = await gh("/contents/" + hit.path.split("/").map(encodeURIComponent).join("/"), "application/vnd.github.raw");
+      if (!b.ok) continue;
+      LIB_THUMBS.set(v.id, URL.createObjectURL(await b.blob())); got++;
+    }
+    if (got && DATA) render();
+  } catch(e){} finally { LIB_THUMBS_LOADING = false; }
+}
 function videoThumb(v){
-  if (v.thumbnail) return v.thumbnail;
+  if (/^(https?:|data:|blob:)/.test(v.thumbnail || "")) return v.thumbnail;
   const st = liveStory(v);
   if (st && st.thumb) return st.thumb;
+  if (LIB_THUMBS.has(v.id)) return LIB_THUMBS.get(v.id);
   const id = youtubeId(v);
   return id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : "";
 }
