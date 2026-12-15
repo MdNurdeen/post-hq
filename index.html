@@ -242,6 +242,12 @@ a.pill{text-decoration:none}
 .warnbanner{background:#FDF0D5;border:1px solid #E8C87A;color:#6B4700;border-radius:16px;padding:12px 14px;margin:12px 0}
 .warnbanner b{display:block;margin-bottom:4px}
 .warnbanner p{margin:3px 0;font-size:13px}
+.warnrow{display:flex;align-items:flex-start;gap:10px}
+.warnrow p{flex:1;min-width:0}
+.warnbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.warnbtn{appearance:none;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex:none}
+.warnbtn:active{opacity:.65}
+.warnbtn[disabled]{opacity:.5;cursor:default}
 @media (prefers-color-scheme: dark){.warnbanner{background:#3A2E12;border-color:#8A6D2F;color:#F3D98B}}
 .platrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .platrow .pf{flex:0 0 auto}
@@ -778,20 +784,74 @@ async function loadSchedule(){
 const schedVideos = () => (SCHED && Array.isArray(SCHED.videos)) ? SCHED.videos : [];
 // Verify-after-schedule warnings (Dec 9 2026): script re-checks each
 // platform's own scheduled list; draft/missing lands here as a warning.
+// Dismissed warnings (Dec 15 2026): a warning is written by the laptop
+// script at schedule time and nothing re-checks it, so once the problem
+// is fixed by hand (e.g. a Facebook thumbnail added in Meta) the alert
+// sat here forever with no way to clear it. Dismissing records the exact
+// warning (video + platform + text) in the encrypted schedule doc, so it
+// stays dismissed on every device, while a NEW or changed warning for
+// the same video still shows. The slot itself is untouched, so the
+// scheduler script's view of the video never changes.
+const warningKey = (id, platform, warning) => id + "|" + platform + "|" + warning;
+function dismissedWarningKeys(){
+  let local = []; try { local = JSON.parse(store.get("phq_warn_dismissed") || "[]"); } catch(e){}
+  const shared = (SCHED && Array.isArray(SCHED.warnings_dismissed)) ? SCHED.warnings_dismissed : [];
+  return new Set([...(Array.isArray(local) ? local : []), ...shared].filter(k => typeof k === "string"));
+}
+function isWarningDismissed(v, p, s){
+  const warning = s.warning || (s.status === "warning" ? P[p] + ": needs a check" : null);
+  return !!warning && dismissedWarningKeys().has(warningKey(v.id, p, warning));
+}
 function schedWarnings(){
+  const dismissed = dismissedWarningKeys();
   const out = [];
   for (const v of schedVideos()) for (const p of platsOf(v)){
     const s = (v.platforms||{})[p] || {};
-    if (s.warning) out.push({id:v.id, title:v.title, platform:p, warning:s.warning});
-    else if (s.status === "warning") out.push({id:v.id, title:v.title, platform:p, warning:P[p] + ": needs a check"});
+    const warning = s.warning || (s.status === "warning" ? P[p] + ": needs a check" : null);
+    if (warning && !dismissed.has(warningKey(v.id, p, warning)))
+      out.push({id:v.id, title:v.title, platform:p, warning, key:warningKey(v.id, p, warning)});
   }
   return out;
 }
+let WARN_LIST = [];
 function warnBanner(){
-  const w = schedWarnings();
+  const w = WARN_LIST = schedWarnings();
   if (!w.length) return "";
   return `<div class="warnbanner" role="alert"><b>⚠️ ${w.length} video${w.length===1?"":"s"} need${w.length===1?"s":""} attention</b>` +
-    w.map(x => `<p>${esc(x.title)} — ${esc(x.warning)}</p>`).join("") + `</div>`;
+    w.map((x,i) => `<div class="warnrow"><p>${esc(x.title)} — ${esc(x.warning)}</p><button type="button" class="warnbtn" onclick="dismissWarnings([${i}])" aria-label="Dismiss warning for ${esc(x.title)}">Dismiss</button></div>`).join("") +
+    `<div class="warnbtns"><button type="button" class="warnbtn" id="warnRecheck" onclick="recheckWarnings()">Recheck</button>` +
+    (w.length > 1 ? `<button type="button" class="warnbtn" onclick="dismissWarnings('all')">Dismiss all ${w.length}</button>` : "") +
+    `</div><p style="margin-top:8px;opacity:.85">Recheck re-reads the last schedule sync. If you already fixed it on the platform, dismiss it — a new warning will still show.</p></div>`;
+}
+async function dismissWarnings(which){
+  const picked = which === "all" ? WARN_LIST : (which || []).map(i => WARN_LIST[i]).filter(Boolean);
+  if (!picked.length) return;
+  if (which === "all" && !confirm(`Dismiss all ${picked.length} warnings? Only dismiss ones you have already fixed. A new warning will still show.`)) return;
+  const keys = picked.map(x => x.key);
+  // Local first so the banner clears at once, even with no GitHub key.
+  let local = []; try { local = JSON.parse(store.get("phq_warn_dismissed") || "[]"); } catch(e){}
+  store.set("phq_warn_dismissed", JSON.stringify([...new Set([...(Array.isArray(local) ? local : []), ...keys])].slice(-200)));
+  if (SCHED) SCHED.warnings_dismissed = [...new Set([...(Array.isArray(SCHED.warnings_dismissed) ? SCHED.warnings_dismissed : []), ...keys])].slice(-200);
+  updateBell(); render(true);
+  try {
+    await updateScheduleDoc(doc => {
+      doc.warnings_dismissed = [...new Set([...(Array.isArray(doc.warnings_dismissed) ? doc.warnings_dismissed : []), ...keys])].slice(-200);
+    }, "Post HQ: dismiss stale warning" + (keys.length === 1 ? "" : "s"));
+    updateBell(); render(true);
+    toast(keys.length === 1 ? "Warning dismissed." : `${keys.length} warnings dismissed.`);
+  } catch(e){
+    toast("Dismissed on this device only — " + e.message, true);
+  }
+}
+async function recheckWarnings(){
+  const btn = document.querySelector("#warnRecheck");
+  if (btn){ btn.disabled = true; btn.textContent = "Rechecking…"; }
+  const before = schedWarnings().length;
+  await loadSchedule();
+  const after = schedWarnings().length;
+  if (!after) toast("All clear — no warnings in the latest schedule sync.");
+  else toast(after < before ? `${before - after} warning${before - after === 1 ? "" : "s"} cleared. ${after} still in the last schedule sync — dismiss any you already fixed.` :
+    `Still ${after} in the last schedule sync. Recheck can't see the platform itself — if you fixed it there, dismiss it.`, after >= before);
 }
 const lastSynced = () => SCHED && SCHED.updated_at ? `<div class="small" style="margin-top:2px">Schedule last synced ${ago(SCHED.updated_at)}</div>` : "";
 
@@ -2003,8 +2063,10 @@ function effStatus(v, p, nowMs){
   const raw = String(s.status || "").toLowerCase();
   if (raw === "failed" || raw === "unverified") return "failed";
   if (raw === "missing") return "missing";
-  if (raw === "warning" || s.warning) return "warning";
-  if (raw === "scheduled"){
+  if ((raw === "warning" || s.warning) && !isWarningDismissed(v, p, s)) return "warning";
+  if (raw === "scheduled" || ((raw === "warning" || s.warning) && s.time)){
+    // A dismissed warning with a set time reads as scheduled again:
+    // dismissing means "I fixed it on the platform".
     const t = Date.parse(s.time || "");
     if (!isNaN(t) && t <= (nowMs || Date.now())) return "posted";
     return "scheduled";
@@ -2169,7 +2231,7 @@ function viewWeek(){
       <div><div class="whead"><div class="title">${mainUrl ? `<a href="${esc(mainUrl)}" target="_blank" rel="noopener">${esc(v.title)} <span class="ext" aria-hidden="true">↗</span></a>` : esc(v.title)}</div>${allPosted ? "" : `<button type="button" class="datebtn" data-cal="${esc(v.id)}" aria-label="Change date for ${esc(v.title)}" title="Change date" onclick="openCalSheet('${v.id}')">${editFirst ? esc(new Date(editFirst).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:tz()}).replace(",","")) : "Set date"}</button>`}</div>
       <div class="small${allPosted ? " s-posted" : videoStateLabel(v).startsWith("Needs") ? " s-failed" : platsOf(v).some(p => ["scheduled","posted"].includes(effStatus(v,p))) ? " s-scheduled" : ""}" style="margin-top:3px">${isLong(v) ? `<span class="longtag">Long video</span>` : ""}${videoStateLabel(v)}</div>
       <div class="pills">${showOf(v).map(p => { const s = v.platforms[p === "facebook" && !isLong(v) ? "instagram" : p] || {};
-        const es = effStatus(v,p); const warn = (p !== "facebook" || isLong(v)) && (s.warning || es === "warning");
+        const es = effStatus(v,p); const warn = (p !== "facebook" || isLong(v)) && es === "warning";
         const statusText = warn || es === "warning" ? "needs a check" : es === "posted" ? "posted" : es === "scheduled" ? (s.verified ? "scheduled, verified" : "scheduled") : es === "failed" ? "failed" : es === "missing" ? "not found" : "not scheduled";
         const label = `${P[p]}${s.time ? " " + fmtTime(s.time) : ""}, ${statusText}`;
         const cls = `pill${warn || es === "warning" ? " warn" : es === "posted" ? " posted" : es === "failed" || es === "missing" ? " failed" : es === "scheduled" ? " scheduled" : " library"}`;
